@@ -442,7 +442,8 @@ registerProcessor("unterton", Unterton);
 // genau so klingt eine verstimmte Kurzwellen-Stimme).
 // Rechnung: aus dem Signal x macht ein Hilbert-Filter zwei Fassungen, die überall um 90° gegeneinander verschoben
 // sind (I und Q, zwei Ketten aus Allpässen nach Olli Niemitalo). Dann I·cos(ωt) − Q·sin(ωt): alle Frequenzen um ω/2π
-// verschoben. Mit Rückkopplung läuft der Ton durch den Schieber immer wieder: eine endlose Spirale nach oben oder unten.
+// verschoben (das gilt, wenn Q dem I nachläuft; hier läuft es voraus, darum steht unten I·cos + Q·sin). Mit
+// Rückkopplung läuft der Ton durch den Schieber immer wieder: eine endlose Spirale nach oben oder unten.
 const HILBERT_A = [0.6923878, 0.9360654322959, 0.9882295226860, 0.9987488452737].map((a) => a * a);
 const HILBERT_B = [0.4021921162426, 0.8561710882420, 0.9722909545651, 0.9952884791278].map((a) => a * a);
 class Allpasskette {
@@ -489,7 +490,9 @@ class Freqschieber extends AudioWorkletProcessor {
         const I = k.verz;
         k.verz = k.a.lauf(rein); // ein Sample Verzögerung im ersten Zweig gehört zum Entwurf
         const Q = k.b.lauf(rein);
-        const y = ch === 1 && gegen ? I * c + Q * s : I * c - Q * s;
+        // Korrektur (Mac-App, Test stufe5): Mit diesem Allpass-Paar eilt Q dem I um 90° VORAUS. Dann verschiebt
+        // I·cos − Q·sin nach UNTEN (+100 Hz machte aus 1000 Hz 900 Hz). Mit + geht „Hz“ in die Richtung, die es anzeigt.
+        const y = ch === 1 && gegen ? I * c - Q * s : I * c + Q * s;
         k.letztes = y;
         aus[ch][i] = x * (1 - mix) + y * mix;
       }
