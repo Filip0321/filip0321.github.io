@@ -15,5 +15,6 @@ import { ABC_MODULE } from "./module-abc.js"; // Runde 25: Noten als Text (ABC-N
 import { UNHEIMLICH_MODULE } from "./module-unheimlich.js"; // Runde 37: Glitch, Unheimlich, Nie gleich
 import { KORPUS_MODULE } from "./module-korpus.js"; // Runde 38: gemessener Korpus
 import { EQ8_MODULE } from "./module-eq8.js"; // EQ 8 wie Ableton: acht Bänder in der Kurve
+import { DEHNUNG_MODULE } from "./module-dehnung.js"; // Federhall und Paulstretch
 
-export const NEUE_MODULE = { ...KLANG, ...STEUERUNG, ...EFFEKTE, ...NOTEN_MODULE, ...WERKZEUG_MODULE, ...NATUR_MODULE, ...SAMPLER_MODULE, ...STIMME_MODULE, ...BAUKASTEN_MODULE, ...SPUREN_MODULE, ...PHYSIK_MODULE, ...ABC_MODULE, ...UNHEIMLICH_MODULE, ...KORPUS_MODULE, ...EQ8_MODULE };
+export const NEUE_MODULE = { ...KLANG, ...STEUERUNG, ...EFFEKTE, ...NOTEN_MODULE, ...WERKZEUG_MODULE, ...NATUR_MODULE, ...SAMPLER_MODULE, ...STIMME_MODULE, ...BAUKASTEN_MODULE, ...SPUREN_MODULE, ...PHYSIK_MODULE, ...ABC_MODULE, ...UNHEIMLICH_MODULE, ...KORPUS_MODULE, ...EQ8_MODULE, ...DEHNUNG_MODULE };

@@ -866,3 +866,85 @@ class Koernerwolke extends AudioWorkletProcessor {
   }
 }
 registerProcessor("koernerwolke", Koernerwolke);
+
+// ---------- Paulstretch ----------
+// Paul Nascas Verfahren (2006): ein Klang auf das 1- bis 100-fache gedehnt, ohne nach Zeitlupe zu klingen. Je Fenster
+// (Hann, N Samples, nächste Zweierpotenz zu „Fenster“ Sekunden): FFT, Beträge behalten, Phasen zufällig, zurück, noch
+// einmal Hann, mit Abstand N/4 überlappend addieren. Der Lesekopf rückt je Fenster nur N/4 / Dehnung vor.
+// Lautstärke: Mit Zufallsphasen sind die Fenster unkorreliert, es addieren sich Leistungen, nicht Amplituden:
+// Var(y) = Σ w² · σ² / c² mit Σ w² = 1,5 (Hann, 75 % Überlappung) und σ² = Eingangsleistung · mittel(w²) = · 0,375,
+// also c = √(1,5 · 0,375) = 0,75 (die 1,5 kohärenter Fenster wären 6 dB zu leise).
+// Live: Der Eingang läuft in einen Ring von 30 s; der Lesekopf bleibt mindestens ein Fenster hinter dem Schreibkopf und
+// höchstens 30 s. „Halten“ hält den Lesekopf an, und der Ring nimmt nichts mehr auf (Freeze). Mono (linker Kanal),
+// auf beide Ausgänge. Genau wie PaulstretchM im Klangkern (module7.cpp).
+class Paulstretch extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: "dehnung", defaultValue: 8, minValue: 1, maxValue: 100, automationRate: "k-rate" },
+      { name: "fenster", defaultValue: 0.25, minValue: 0.01, maxValue: 2, automationRate: "k-rate" },
+      { name: "halten", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
+    ];
+  }
+  constructor() {
+    super();
+    this.ring = new Float32Array(Math.ceil(30 * sampleRate));
+    this.geschrieben = 0;
+    this.lese = 0;
+    this.n = 0;
+    this.stelle(0.25);
+  }
+  stelle(sek) {
+    let k = 6;
+    while (2 ** (k + 1) <= sek * sampleRate && k < 17) k++;
+    if (Math.abs(2 ** (k + 1) - sek * sampleRate) < Math.abs(2 ** k - sek * sampleRate) && k < 17) k++;
+    const n = 2 ** k;
+    if (n === this.n) return;
+    this.n = n;
+    this.fft = new FFT(n);
+    this.ola = new Float32Array(n);
+    this.re = new Float32Array(n);
+    this.im = new Float32Array(n);
+    this.hann = new Float32Array(n);
+    for (let i = 0; i < n; i++) this.hann[i] = 0.5 - 0.5 * Math.cos((TAU * i) / n);
+    this.olaPos = 0;
+    this.bisFenster = 0;
+  }
+  fenster(dehnung, halten) {
+    const n = this.n, cap = this.ring.length, re = this.re, im = this.im;
+    if (this.lese > this.geschrieben - n) this.lese = Math.max(0, this.geschrieben - n);
+    if (this.lese < this.geschrieben - cap + n) this.lese = this.geschrieben - cap + n;
+    const a = Math.floor(this.lese);
+    for (let i = 0; i < n; i++) {
+      let m = (a + i) % cap;
+      if (m < 0) m += cap;
+      re[i] = this.ring[m] * this.hann[i];
+      im[i] = 0;
+    }
+    this.fft.rechne(re, im, false);
+    for (let k = 1; k < n / 2; k++) {
+      const b = Math.hypot(re[k], im[k]), ph = Math.random() * TAU;
+      re[k] = b * Math.cos(ph); im[k] = b * Math.sin(ph);
+      re[n - k] = re[k]; im[n - k] = -im[k];
+    }
+    re[0] = Math.abs(re[0]); im[0] = 0; re[n / 2] = Math.abs(re[n / 2]); im[n / 2] = 0;
+    this.fft.rechne(re, im, true);
+    for (let i = 0; i < n; i++) this.ola[(this.olaPos + i) % n] += (re[i] * this.hann[i]) / 0.75;
+    if (!halten) this.lese += n / 4 / dehnung;
+  }
+  process(inputs, outputs, p) {
+    this.stelle(p.fenster[0]);
+    const x = inputs[0][0], out = outputs[0], cap = this.ring.length;
+    const dehnung = Math.max(1, p.dehnung[0]), halten = p.halten[0] > 0.5;
+    for (let i = 0; i < out[0].length; i++) {
+      if (!halten) { this.ring[this.geschrieben % cap] = x ? x[i] : 0; this.geschrieben++; }
+      if (this.bisFenster <= 0) { this.fenster(dehnung, halten); this.bisFenster = this.n / 4; }
+      this.bisFenster--;
+      const y = this.ola[this.olaPos];
+      this.ola[this.olaPos] = 0;
+      this.olaPos = (this.olaPos + 1) % this.n;
+      for (const c of out) c[i] = y;
+    }
+    return true;
+  }
+}
+registerProcessor("paulstretch", Paulstretch);
