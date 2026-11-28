@@ -2,7 +2,7 @@
 // Sample & Hold, Glide, Taktwerk, Makros.
 
 import { Takt, Noten } from "./takt.js";
-import { log, konstante, filter, leser, LEITERN, LEITER_WAHL, GRUNDTOENE } from "./bausteine.js";
+import { log, konstante, leser, LEITERN, LEITER_WAHL, GRUNDTOENE } from "./bausteine.js";
 
 const TEILUNG = [["4", "Viertel"], ["8", "Achtel"], ["16", "Sechzehntel"]];
 
@@ -365,12 +365,16 @@ const sampleHold = {
 const glide = {
   titel: "Glide",
   gruppe: "Steuerung",
+  // Runde 39: als Worklet (worklets.js, „Glide“). Der Biquad-Tiefpass von vorher landete bei langen Zeiten nicht
+  // auf dem Ziel, die Töne waren um bis zu Halbtöne verstimmt.
   baue(ctx) {
-    const f = filter(ctx, "lowpass", 10, 0.5); // Güte 0,5: ohne Überschwingen
+    const knoten = new AudioWorkletNode(ctx, "glide", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    const zeit = knoten.parameters.get("zeit");
     return {
-      ein: { ein: { art: "ton", ziel: f } },
-      aus: { aus: { art: "ton", knoten: f } },
-      regler: [{ name: "zeit", text: "Zeit", ...log(0.005, 2), wert: 0.06, einheit: "s", setze: (v) => f.frequency.setValueAtTime(1 / (2 * Math.PI * v), ctx.currentTime) }],
+      ein: { ein: { art: "ton", ziel: knoten } },
+      aus: { aus: { art: "ton", knoten } },
+      regler: [{ name: "zeit", text: "Zeit", ...log(0.005, 2), wert: 0.06, einheit: "s", setze: (v) => zeit.setValueAtTime(v, ctx.currentTime) }],
+      weg: () => knoten.disconnect(),
     };
   },
 };

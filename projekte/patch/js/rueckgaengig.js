@@ -9,7 +9,8 @@
 //
 // Kopieren: die markierten Module (Rechteck auf der Wand ziehen) und die Kabel zwischen ihnen, als Daten im selben
 // Format wie ein Patch. Einfügen: neue Nummern, etwas versetzt, Kabel nach innen wieder gesteckt.
-// Tasten: Strg/Cmd + Z, Strg + Umschalt + Z oder Strg + Y, Strg + C, Strg + V, Strg + D (verdoppeln), Entf.
+// Tasten: Strg/Cmd + Z, Strg + Umschalt + Z oder Strg + Y, Strg + C, Strg + V, Strg + D (verdoppeln), Entf,
+// Strg/Cmd + A (alles markieren, Runde 41), Esc (nichts markiert).
 
 export function erstelleRueckgaengig({ alsDaten, lade, module, kabel, neuesModul, loesche, gruppen, melde, merkeBald }) {
   const zurueck = [], vor = [];
@@ -74,6 +75,7 @@ export function erstelleRueckgaengig({ alsDaten, lade, module, kabel, neuesModul
     });
   }
 
+  // Runde 41: die Auswahl kann ganze Gruppen enthalten (alle Mitglieder markiert): die verschwinden dann mit
   function loescheAuswahl() {
     const liste = gruppen.auswahl();
     for (const m of liste) loesche(m);
@@ -90,6 +92,8 @@ export function erstelleRueckgaengig({ alsDaten, lade, module, kabel, neuesModul
     else if (strg && taste === "v") fuegeEin();
     else if (strg && taste === "d") kopiere() && fuegeEin();
     else if ((ev.key === "Delete" || ev.key === "Backspace") && !strg && gruppen.auswahl().length) loescheAuswahl();
+    else if (strg && taste === "a") gruppen.alleAuswaehlen(); // Runde 41
+    else if (ev.key === "Escape" && gruppen.auswahl().length) gruppen.auswahlLeeren();
     else return;
     ev.preventDefault();
   });

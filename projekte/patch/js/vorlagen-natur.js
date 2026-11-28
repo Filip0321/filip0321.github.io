@@ -33,6 +33,9 @@ export function ausKlaengen(text, teile, module, kabel, tempo) {
       aussen: d.gruppe.aussen.map(([a, n, r, art]) => [`${kurz}_${a}`, n, r, art]),
       makros: d.gruppe.makros.map(([a, n]) => [`${kurz}_${a}`, n]),
       ...(presets && { presets, preset: p }),
+      // Runde 42: woher die Gruppe stammt, damit sie beim Laden aus klaenge.js neu gebaut wird (auffrischen.js)
+      ...(typeof name === "string" && { klang: name, quelle: Object.fromEntries(d.module.map((mm) => [mm.id, `${kurz}_${mm.id}`])) }),
+      ...(Object.keys(extra).length && { extra }),
     });
   });
   for (const mm of module) alle.push({ ...mm, werte: mm.werte ?? {} });
@@ -207,11 +210,12 @@ Object.assign(NATUR_VORLAGEN, {
   ], [["g1.end", "aus", "mi", "1"], ["g2.end", "aus", "mi", "2"], ["g3.end", "aus", "mi", "3"], ["un.end", "aus", "mi", "4"], ["ka.end", "aus", "mi", "4"], ["mi", "aus", "ha", "ein"], ["ha", "aus", "aus", "ein"]]),
 
   // Instrumente zum Spielen (Runde 23): Tastatur → Instrument-Gruppe → Hall. Preset an der Gruppe wählen.
-  streicher: ausKlaengen("Streicher (Tastatur): Geige, Cello, Pizzicato als Presets einer Gruppe", [["st", "streicher", 430, 40, "Geige"]], [
+  // Runde 40: Streicher als Synth (vierstimmig über den Verteiler „vt“), darum geht die Tastatur jetzt an st.vt
+  streicher: ausKlaengen("Streicher (Tastatur): Ensemble, Geige, Bratsche, Cello, Pizzicato als Presets einer Gruppe", [["st", "streicher", 430, 40, "Ensemble"]], [
     { id: "ta", typ: "tastatur", x: 40, y: 40, werte: {} },
     { id: "ha", typ: "hall", x: 860, y: 40, werte: { zeit: 2.5, mix: 0.3 } },
     { id: "aus", typ: "ausgang", x: 1250, y: 40, werte: { laut: 0.5 } },
-  ], [["ta", "Noten", "st.nz", "Noten"], ["st.end", "aus", "ha", "ein"], ["ha", "aus", "aus", "ein"]]),
+  ], [["ta", "Noten", "st.vt", "Noten"], ["st.end", "aus", "ha", "ein"], ["ha", "aus", "aus", "ein"]]),
   tasten: ausKlaengen("Tasten (Tastatur, vierstimmig): E-Piano, Orgel, Harmonium, Akkordeon, Cembalo als Presets einer Gruppe", [["tk", "tasten", 430, 40, "E-Piano"]], [
     { id: "ta", typ: "tastatur", x: 40, y: 40, werte: {} },
     { id: "ha", typ: "hall", x: 860, y: 40, werte: { zeit: 1.8, mix: 0.2 } },

@@ -1,7 +1,10 @@
 /* Schwarm: nur was es nirgends sonst auf der Website gibt */
 .schwarm-feld {
   position: relative;
-  aspect-ratio: 16 / 10;
+  /* --verhaeltnis sagt dem Werkbank-Layout (css/canvas.css), wie breit das Feld neben den Reglern
+     werden darf. Ohne diese Zeile gilt dort 1, und das Feld wird höchstens so breit wie der Bildschirm hoch. */
+  --verhaeltnis: 16 / 10;
+  aspect-ratio: var(--verhaeltnis);
   width: 100%;
   border: 1px solid currentColor;
   touch-action: none;

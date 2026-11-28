@@ -1,5 +1,7 @@
 import { NATUR_VORLAGEN, MEER_NOTIZ } from "./vorlagen-natur.js";
 import { SPUREN_VORLAGEN } from "./vorlagen-spuren.js"; // Runde 24
+import { UNHEIMLICH_VORLAGEN } from "./vorlagen-unheimlich.js"; // Runde 37
+import { SILENTHILL_VORLAGEN } from "./vorlagen-silenthill.js"; // Runde 42
 
 // Fertige Patches zum Anfangen. Jeder Eintrag: Module (Typ, Lage, Werte) und Kabel [von, Ausgang, nach, Eingang].
 // Genau dieses Format schreibt auch „Patch speichern“.
@@ -260,5 +262,5 @@ VORLAGEN.meer.gruppen = [{ id: "g1", titel: "Meer", offen: true, x: 0, y: 0, mit
 {
   const leer = VORLAGEN.leer;
   delete VORLAGEN.leer;
-  Object.assign(VORLAGEN, SPUREN_VORLAGEN, NATUR_VORLAGEN, { leer });
+  Object.assign(VORLAGEN, SPUREN_VORLAGEN, UNHEIMLICH_VORLAGEN, SILENTHILL_VORLAGEN, NATUR_VORLAGEN, { leer });
 }

@@ -12,5 +12,7 @@ import { BAUKASTEN_MODULE } from "./module-baukasten.js"; // Runde 22b: Salve, K
 import { SPUREN_MODULE } from "./module-spuren.js"; // Runde 23b: Kanal und Clips
 import { PHYSIK_MODULE } from "./module-physik.js"; // Runde 24: Blasrohr und Bogen (Wellenleiter)
 import { ABC_MODULE } from "./module-abc.js"; // Runde 25: Noten als Text (ABC-Notation)
+import { UNHEIMLICH_MODULE } from "./module-unheimlich.js"; // Runde 37: Glitch, Unheimlich, Nie gleich
+import { KORPUS_MODULE } from "./module-korpus.js"; // Runde 38: gemessener Korpus
 
-export const NEUE_MODULE = { ...KLANG, ...STEUERUNG, ...EFFEKTE, ...NOTEN_MODULE, ...WERKZEUG_MODULE, ...NATUR_MODULE, ...SAMPLER_MODULE, ...STIMME_MODULE, ...BAUKASTEN_MODULE, ...SPUREN_MODULE, ...PHYSIK_MODULE, ...ABC_MODULE };
+export const NEUE_MODULE = { ...KLANG, ...STEUERUNG, ...EFFEKTE, ...NOTEN_MODULE, ...WERKZEUG_MODULE, ...NATUR_MODULE, ...SAMPLER_MODULE, ...STIMME_MODULE, ...BAUKASTEN_MODULE, ...SPUREN_MODULE, ...PHYSIK_MODULE, ...ABC_MODULE, ...UNHEIMLICH_MODULE, ...KORPUS_MODULE };

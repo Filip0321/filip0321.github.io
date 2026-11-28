@@ -23,7 +23,7 @@ import { setzeWert } from "./fenster.js";
 
 let zaehler = 1;
 
-export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buchseGedrueckt, merkeBald, melde, ladeHerunter, zeitstempel, stummSchalten = () => {} }) {
+export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buchseGedrueckt, merkeBald, melde, ladeHerunter, zeitstempel, stummSchalten = () => {}, loescheModul = () => {} }) {
   const gruppen = new Map(); // id → gruppe
   const gruppeVon = (m) => (m?.gruppe ? gruppen.get(m.gruppe) : null);
 
@@ -40,10 +40,11 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
   }
 
   // ---------- Bilden, Auflösen ----------
-  function bilden(liste, { titel = "Gruppe", offen = true, aussen = null, makros = [], id = null, presets = null, preset = null } = {}) {
+  function bilden(liste, { titel = "Gruppe", offen = true, aussen = null, makros = [], id = null, presets = null, preset = null, klang = null, quelle = null, extra = null } = {}) {
     liste = liste.filter((m) => m && !m.gruppe);
     if (!liste.length) return null;
-    const g = { id: id ?? `g${zaehler++}`, titel, mitglieder: new Set(liste), offen, aussen: [], makros: [], x: 0, y: 0, el: null, rahmen: null, presets, preset };
+    // klang, quelle, extra (Runde 42): Herkunft einer Klang-Gruppe, siehe auffrischen.js
+    const g = { id: id ?? `g${zaehler++}`, titel, mitglieder: new Set(liste), offen, aussen: [], makros: [], x: 0, y: 0, el: null, rahmen: null, presets, preset, klang, quelle, extra };
     for (const m of liste) m.gruppe = g.id;
     gruppen.set(g.id, g);
     // außen: angegeben, sonst alle Buchsen mit Kabeln nach draußen
@@ -75,7 +76,18 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
     g.rahmen?.remove();
     gruppen.delete(g.id);
     markiere();
+    zeigeAuswahl();
     merkeBald();
+  }
+  // Runde 41: Löschen mit allen Modulen (das Kreuz). Auflösen behält sie (eigener Knopf ⊟).
+  // loescheModul (main.js) ruft vergiss() auf; ist das letzte Mitglied weg, löst sich die Gruppe von selbst auf.
+  function loescheGruppe(g) {
+    const n = g.mitglieder.size;
+    for (const m of [...g.mitglieder]) {
+      auswahl.delete(m);
+      loescheModul(m);
+    }
+    melde(`„${g.titel}“ mit ${n} ${n === 1 ? "Modul" : "Modulen"} gelöscht (Strg+Z holt sie zurück).`, 3000);
   }
 
   // Umriss der Mitglieder (lokale Koordinaten)
@@ -112,7 +124,10 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
     leiste.addEventListener("pointermove", (ev) => {
       if (!griff) return;
       const p = lokal(ev.clientX, ev.clientY);
-      verschiebe(g, p.x - griff.x, p.y - griff.y);
+      const dx = p.x - griff.x, dy = p.y - griff.y;
+      verschiebe(g, dx, dy);
+      // ist die Gruppe markiert, wandert der Rest der Auswahl mit (Runde 41)
+      if (istMarkiert(g)) verschiebeAuswahl(dx, dy, { ohneGruppe: g });
       griff = p;
     });
     const los = () => {
@@ -171,7 +186,10 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
       aus,
       knopf("fenster-knopf deko gruppe-klappen", g.offen ? "Gruppe zuklappen" : "Gruppe aufklappen", g.offen ? "zuklappen" : "aufklappen", () => klappe(g, !g.offen)),
       knopf("fenster-knopf deko2 gruppe-speichern", "Gruppe als Datei speichern", "Gruppe speichern (zum Einfügen in andere Patches)", () => speichere(g)),
-      knopf("fenster-knopf schliessen", "Gruppe auflösen", "Gruppe auflösen (die Module bleiben)", () => aufloesen(g)),
+      // Runde 41b: ein eigener Knopf „löschen“ (mit allen Modulen darin), als Wort, damit man ihn nicht mit dem
+      // Kreuz verwechselt. Das Kreuz bleibt, was es immer war: auflösen, die Module bleiben auf der Wand.
+      knopf("gruppe-loeschen", "Gruppe löschen", "Gruppe löschen, mit allen Modulen darin (Strg+Z holt sie zurück)", () => loescheGruppe(g)),
+      knopf("fenster-knopf schliessen", "Gruppe auflösen", "Gruppe auflösen (die Module bleiben auf der Wand)", () => aufloesen(g)),
     );
     return k;
   }
@@ -306,6 +324,7 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
       g.el = f;
     }
     markiere();
+    zeigeAuswahl();
   }
 
   function setzeRahmen(g) {
@@ -363,42 +382,95 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
     merkeBald();
   });
 
-  // ---------- Auswahl (Rechteck auf der freien Wand, Umschalt + Klick auf die Titelleiste) ----------
+  // ---------- Auswahl (Runde 41 neu) ----------
+  // Markieren geht jetzt überall, auch in Gruppen:
+  //   Rechteck   auf der freien Wand ziehen. Erfasst sichtbare Module (auch in aufgeklappten Gruppen) und zugeklappte
+  //              Gruppen (dann alle ihre Mitglieder). Mit Umschalt, Strg oder Cmd kommt es zur Auswahl dazu.
+  //   Klick      mit Umschalt, Strg oder Cmd auf eine Titelleiste: dieses Modul (oder die ganze Gruppe) dazu oder weg.
+  //   Strg/Cmd+A alles, Esc nichts.
+  // Gezogen wird die Auswahl gemeinsam: Zieht man ein markiertes Modul oder eine markierte Gruppe, wandern alle mit.
+  // Gelöscht (Entf) wird alles Markierte, auch ganze Gruppen.
+  // Gemerkt werden Module, nicht Gruppen: eine Gruppe gilt als markiert, wenn alle ihre Mitglieder es sind.
   const auswahl = new Set();
-  const zeigeAuswahl = () => {
+  const istMarkiert = (g) => g.mitglieder.size > 0 && [...g.mitglieder].every((m) => auswahl.has(m));
+  function zeigeAuswahl() {
     for (const m of module.values()) m.el.classList.toggle("markiert", auswahl.has(m));
-    gruppeKnopf.disabled = !auswahl.size;
-    gruppeKnopf.textContent = auswahl.size ? `Gruppe bilden (${auswahl.size})` : "Gruppe bilden";
-  };
+    for (const g of gruppen.values()) for (const el of [g.el, g.rahmen]) el?.classList.toggle("markiert", istMarkiert(g));
+    const frei = [...auswahl].filter((m) => !m.gruppe).length;
+    gruppeKnopf.disabled = !frei;
+    gruppeKnopf.textContent = frei ? `Gruppe bilden (${frei})` : "Gruppe bilden";
+  }
   const gruppeKnopf = document.createElement("button");
   gruppeKnopf.type = "button";
   gruppeKnopf.textContent = "Gruppe bilden";
   gruppeKnopf.disabled = true;
-  gruppeKnopf.title = "Module auswählen: auf der freien Wand ein Rechteck ziehen, oder Umschalt + Klick auf Titelleisten";
+  gruppeKnopf.title = "Module auswählen: auf der freien Wand ein Rechteck ziehen, oder Umschalt/Strg/Cmd + Klick auf Titelleisten";
   gruppeKnopf.addEventListener("click", () => {
-    const g = bilden([...auswahl]);
+    // Gruppen in Gruppen gibt es nicht: was schon in einer Gruppe steckt, bleibt dort
+    const liste = [...auswahl], frei = liste.filter((m) => !m.gruppe);
+    const g = bilden(frei);
     auswahl.clear();
     zeigeAuswahl();
-    if (g) melde("Gruppe gebildet. Rechtsklick auf Buchsen und Knöpfe legt sie nach außen.", 4000);
+    if (g) melde(`Gruppe gebildet${frei.length < liste.length ? ` (${liste.length - frei.length} Module steckten schon in einer Gruppe und bleiben dort)` : ""}. Rechtsklick auf Buchsen und Knöpfe legt sie nach außen.`, 4000);
   });
+
+  // die anderen Markierten um dx, dy verschieben (das gezogene selbst verschiebt fenster.js bzw. ziehbar)
+  function verschiebeAuswahl(dx, dy, { ohneModul = null, ohneGruppe = null } = {}) {
+    if (!dx && !dy) return;
+    const gruppenFertig = new Set(ohneGruppe ? [ohneGruppe] : []);
+    for (const m of auswahl) {
+      if (m === ohneModul) continue;
+      const g = gruppeVon(m);
+      if (g && gruppenFertig.has(g)) continue;
+      if (g && !g.offen) {
+        // zugeklappt: die ganze Gruppe samt Fenster
+        gruppenFertig.add(g);
+        verschiebe(g, dx, dy);
+        continue;
+      }
+      m.x = Math.max(0, m.x + dx);
+      m.y = Math.max(0, m.y + dy);
+      m.el.style.left = `${m.x}px`;
+      m.el.style.top = `${m.y}px`;
+    }
+  }
+
+  const mitTaste = (ev) => ev.shiftKey || ev.ctrlKey || ev.metaKey;
+  // In der Einfang-Phase (capture): vor fenster.js, damit ein Klick mit Taste nur markiert und nicht zieht
+  flaeche.addEventListener("pointerdown", (ev) => {
+    if (!mitTaste(ev) || ev.button !== 0 || ev.target.closest("button, input, select, [contenteditable]")) return;
+    const modulLeiste = ev.target.closest(".modul:not(.gruppe-fenster) .fenster-leiste");
+    const gruppenLeiste = ev.target.closest(".gruppe-fenster .fenster-leiste, .gruppen-rahmen .fenster-leiste");
+    if (!modulLeiste && !gruppenLeiste) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (modulLeiste) {
+      const m = module.get(modulLeiste.closest(".modul").dataset.modul);
+      if (m) auswahl.has(m) ? auswahl.delete(m) : auswahl.add(m);
+    } else {
+      const el = gruppenLeiste.closest(".gruppe-fenster, .gruppen-rahmen");
+      const g = [...gruppen.values()].find((x) => x.el === el || x.rahmen === el);
+      if (g) {
+        const an = !istMarkiert(g);
+        for (const m of g.mitglieder) an ? auswahl.add(m) : auswahl.delete(m);
+      }
+    }
+    zeigeAuswahl();
+  }, true);
 
   let rechteck = null;
   flaeche.addEventListener("pointerdown", (ev) => {
-    const titel = ev.target.closest(".modul:not(.gruppe-fenster) .fenster-leiste");
-    if (titel && ev.shiftKey) {
-      const m = module.get(titel.closest(".modul").dataset.modul);
-      if (m && !m.gruppe) auswahl.has(m) ? auswahl.delete(m) : auswahl.add(m);
-      zeigeAuswahl();
-      return;
-    }
     const frei = ev.target === flaeche || (ev.target.closest(".kabel-ebene") && !ev.target.closest(".kabel-griff"));
     if (!frei || ev.button !== 0) return;
+    // kein Markieren von Text: ohne das zieht der Browser beim Rechteck eine blaue Textauswahl über alle Fenster
+    ev.preventDefault();
+    window.getSelection()?.removeAllRanges();
     const p = lokal(ev.clientX, ev.clientY);
     const el = document.createElement("div");
     el.className = "auswahl-rechteck";
     flaeche.append(el);
     rechteck = { start: p, el, pointer: ev.pointerId };
-    if (!ev.shiftKey) auswahl.clear();
+    if (!mitTaste(ev)) auswahl.clear();
   });
   window.addEventListener("pointermove", (ev) => {
     if (!rechteck || ev.pointerId !== rechteck.pointer) return;
@@ -413,10 +485,14 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
     rechteck.el.remove();
     rechteck = null;
     if (!r || r.b < 8 || r.h < 8) return zeigeAuswahl(); // nur geklickt: Auswahl leer
+    const trifft = (x, y, b, h) => x < r.x + r.b && x + b > r.x && y < r.y + r.h && y + h > r.y;
     for (const m of module.values()) {
-      if (m.gruppe || m.el.hidden) continue;
-      const mb = m.el.offsetWidth, mh = m.el.offsetHeight;
-      if (m.x < r.x + r.b && m.x + mb > r.x && m.y < r.y + r.h && m.y + mh > r.y) auswahl.add(m);
+      if (m.el.hidden) continue; // steckt in einer zugeklappten Gruppe: siehe unten
+      if (trifft(m.x, m.y, m.el.offsetWidth, m.el.offsetHeight)) auswahl.add(m);
+    }
+    for (const g of gruppen.values()) {
+      if (g.offen || !g.el) continue;
+      if (trifft(g.x, g.y, g.el.offsetWidth, g.el.offsetHeight)) for (const m of g.mitglieder) auswahl.add(m);
     }
     zeigeAuswahl();
   });
@@ -429,6 +505,8 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
       aussen: g.aussen.map((a) => [a.modul.id, a.name, a.richtung, a.art]),
       makros: g.makros.map((mk) => [mk.modul.id, mk.name]),
       ...(g.presets && { presets: g.presets, preset: g.preset }),
+      ...(g.klang && { klang: g.klang, quelle: g.quelle ?? {} }),
+      ...(g.extra && { extra: g.extra }),
     }));
   }
   function lade(liste = []) {
@@ -439,6 +517,7 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
         aussen: d.aussen.map(([id, name, richtung, art]) => ({ modul: module.get(id), name, richtung, art })),
         makros: d.makros.map(([id, name]) => ({ modul: module.get(id), name })),
         presets: d.presets ?? null, preset: d.preset ?? null,
+        klang: d.klang ?? null, quelle: d.quelle ?? null, extra: d.extra ?? null,
       });
       if (!g) continue;
       zaehler = Math.max(zaehler, Number(String(d.id).replace(/\D/g, "")) + 1 || zaehler);
@@ -468,7 +547,7 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
 
   // Module einer Gruppen-Datei (oder einer Vorlage) in den jetzigen Patch: neue Ids, an die Stelle (x, y), zugeklappt
   // ohne: Typen, die nicht mitkommen (Ausgang: den gibt es nur einmal); was an ihnen hing, liegt dann außen
-  function fuegeEin(daten, x, y, { titel, ohne = ["ausgang"], startPreset = null } = {}) {
+  function fuegeEin(daten, x, y, { titel, ohne = ["ausgang"], startPreset = null, klang = null } = {}) {
     const neu = new Map();
     const x0 = Math.min(...daten.module.map((m) => m.x)), y0 = Math.min(...daten.module.map((m) => m.y));
     // Mit Start-Preset kommen dessen Werte gleich beim Bau in die Module (nicht erst danach): sonst läuft für einen
@@ -512,6 +591,8 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
         titel: titel ?? daten.gruppe?.titel ?? "Gruppe", offen: true, aussen,
         makros: (daten.gruppe?.makros ?? []).map(([id, name]) => ({ modul: neu.get(id), name })),
         presets, preset: daten.gruppe?.preset ?? null,
+        // aus einem Klang (klaenge.js): Herkunft merken, Baustein-Id → neue Modul-Id
+        ...(klang && { klang, quelle: Object.fromEntries([...neu].map(([bid, m]) => [bid, m.id])) }),
       });
       if (g && presets && (startPreset ?? g.preset)) requestAnimationFrame(() => wendeAn(g, startPreset ?? g.preset));
       if (g) requestAnimationFrame(() => klappe(g, false));
@@ -525,14 +606,25 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
     auswahl: () => [...auswahl],
     waehleAus(liste) {
       auswahl.clear();
-      for (const m of liste) if (m && !m.gruppe) auswahl.add(m);
+      for (const m of liste) if (m) auswahl.add(m);
+      zeigeAuswahl();
+    },
+    alleAuswaehlen() {
+      for (const m of module.values()) auswahl.add(m);
+      zeigeAuswahl();
+    },
+    auswahlLeeren() {
+      auswahl.clear();
       zeigeAuswahl();
     },
     // jedes Bild: Rahmen um aufgeklappte Gruppen nachführen (Fenster darin können gezogen worden sein)
     zeichne() {
       for (const g of gruppen.values()) if (g.offen) setzeRahmen(g);
     },
-    gezogen() {},
+    // fenster.js meldet jedes Ziehen eines Moduls: ist es markiert, wandern die anderen Markierten mit
+    gezogen(m, dx, dy) {
+      if (auswahl.has(m) && auswahl.size > 1) verschiebeAuswahl(dx, dy, { ohneModul: m });
+    },
     // Runde 27: die Gruppe eines Moduls aufklappen (Arrangement: Klick auf einen Spurnamen) und ihren Titel geben
     oeffneVon(m) {
       const g = gruppeVon(m);
@@ -547,6 +639,7 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
       g.aussen = g.aussen.filter((a) => a.modul !== m);
       g.makros = g.makros.filter((x) => x.modul !== m);
       delete m.gruppe;
+      auswahl.delete(m);
       if (!g.mitglieder.size) aufloesen(g);
     },
     alleWeg() {
@@ -556,6 +649,7 @@ export function erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buc
         gruppen.delete(g.id);
       }
       for (const m of module.values()) delete m.gruppe;
+      auswahl.clear();
     },
   };
 }

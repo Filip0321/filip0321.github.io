@@ -38,7 +38,7 @@ function wellenleiter(name, titel, arten, texte) {
   };
 }
 
-const blasrohr = wellenleiter("blasrohr", "Blasrohr", [["klarinette", "Klarinette (Zylinder, Blatt)"], ["saxophon", "Saxophon (Kegel, Blatt)"], ["floete", "Flöte (Luftkante)"]], {
+const blasrohr = wellenleiter("blasrohr", "Blasrohr", [["klarinette", "Klarinette (Zylinder, Blatt)"], ["saxophon", "Saxophon (Kegel, Blatt)"], ["floete", "Flöte (Luftkante)"], ["trompete", "Trompete (Lippen, Runde 39)"]], {
   druck: "Atem 0 … 1, meist eine Hüllkurve. Ohne Druck kein Ton.",
   staerke: "Stärke", blatt: "Blatt", luft: "Luft", luftWert: 0.15,
 });

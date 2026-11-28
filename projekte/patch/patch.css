@@ -138,6 +138,7 @@ Regeln der Seite: zwei Farben, Rahmen 1px, keine Rundungen (Ausnahme Drehknöpfe
 }
 
 .buchse {
+  position: relative;
   width: 1.1rem;
   height: 1.1rem;
   padding: 0;
@@ -146,6 +147,25 @@ Regeln der Seite: zwei Farben, Rahmen 1px, keine Rundungen (Ausnahme Drehknöpfe
   color: inherit;
   cursor: crosshair;
   touch-action: none;
+}
+
+/* Runde 43: die Fläche zum Anfassen ist größer als die sichtbare Buchse (ein unsichtbarer Rand von 6 px), damit man
+   sie mit Maus und Finger trifft, ohne genau zu zielen */
+.buchse::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+/* beim Ziehen: unpassende Buchsen blass, die eingerastete groß und deutlich */
+body.zieht-von-aus .buchse.aus,
+body.zieht-von-ein .buchse.ein {
+  opacity: 0.25;
+}
+.buchse.ziel {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+  transform: scale(1.35);
 }
 
 .buchse.takt {
@@ -391,10 +411,24 @@ Regeln der Seite: zwei Farben, Rahmen 1px, keine Rundungen (Ausnahme Drehknöpfe
   cursor: pointer;
 }
 
-/* ausgewählt (für „Gruppe bilden“): gestrichelter Rand */
-.modul.markiert {
+/* ausgewählt (für „Gruppe bilden“, Ziehen, Löschen): gestrichelter Rand; Runde 41 auch an Gruppen */
+.modul.markiert,
+.gruppen-rahmen.markiert {
   outline: 1px dashed var(--text);
   outline-offset: 4px;
+}
+
+/* Runde 41b: auf der ganzen Patch-Seite keine Textauswahl. Ziehen, Doppel- und Dreifachklick markierten sonst
+   Zeilen wie in einem Text (blau). Nur wo man tippt (Felder, Notizen, Namen), bleibt Text markierbar.
+   html statt .wand: die Leiste oben, die Hilfe und die Fenster liegen nicht alle in der Wand. */
+html {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:is(input, textarea, [contenteditable]) {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .auswahl-rechteck {
@@ -651,6 +685,25 @@ Die schlichten Fenster (css/fenster.css) blenden die zwei XP-Zierknöpfe aus. Hi
 
 :root .fenster-knopf.gruppe-speichern::before {
   content: "↓";
+}
+
+/* Runde 41b: „löschen“ als Wort (Gruppe mit allen Modulen); das Kreuz daneben löst nur auf */
+.gruppe-loeschen {
+  padding: 0 0.4rem;
+  height: 1.6rem;
+  border: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.gruppe-loeschen:hover,
+.gruppe-loeschen:focus-visible {
+  background: var(--text);
+  color: var(--bg);
+  outline: none;
 }
 
 :root .fenster-knopf.gruppe-klappen:hover,

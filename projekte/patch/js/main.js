@@ -20,6 +20,7 @@ import { erstelleAnsicht } from "./ansicht.js";
 import { erstelleGruppen } from "./gruppen.js";
 import { erstelleRueckgaengig } from "./rueckgaengig.js";
 import { KLAENGE, PRESET_SUCHE } from "./klaenge.js";
+import { auffrischen } from "./auffrischen.js";
 import { leser } from "./bausteine.js";
 import { moduliere } from "./fenster.js";
 
@@ -65,6 +66,7 @@ hole("ton-an").addEventListener("click", async () => {
     // Modul sie braucht
     try {
       await ctx.audioWorklet.addModule(new URL("./worklets.js", import.meta.url));
+      await ctx.audioWorklet.addModule(new URL("./worklets-unheimlich.js", import.meta.url)); // Runde 37
       aufnahmeNode = new AudioWorkletNode(ctx, "patch-aufnahme", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -192,7 +194,7 @@ function klangEinfuegen(name, x, y) {
   // „vogel“ oder „vogel/Amsel“ (dann gleich mit diesem Preset)
   const [n, preset] = name.split("/");
   const d = KLAENGE[n];
-  if (d) gruppen.fuegeEin(d, x, y, { titel: d.titel, startPreset: preset ?? null });
+  if (d) gruppen.fuegeEin(d, x, y, { titel: d.titel, startPreset: preset ?? null, klang: n });
 }
 
 // Auswahl der Module, nach Gruppen
@@ -344,21 +346,64 @@ function buchseGedrueckt(ev, b) {
       merkeBald();
     }
   }
-  zug = { von: info, start: { x: ev.clientX, y: ev.clientY }, bewegt: false, pointer: ev.pointerId };
+  zug = { von: info, start: { x: ev.clientX, y: ev.clientY }, bewegt: false, pointer: ev.pointerId, ziele: moeglicheZiele(info), ziel: null };
+  document.body.classList.add(info.richtung === "aus" ? "zieht-von-aus" : "zieht-von-ein");
 }
+
+// ---------- Runde 43: zielgenauer stecken ----------
+// Beim Ziehen rastet das Kabel an der nächsten passenden Buchse ein, sobald der Zeiger ihr näher als FANG Pixel kommt:
+// Sie leuchtet auf, und das Kabelende springt zu ihr. Losgelassen wird dort gesteckt, auch wenn der Zeiger knapp daneben
+// liegt. „Passend“ heißt: die andere Richtung (Ausgang an Eingang), ein anderes Modul, sichtbar. Unpassende Buchsen
+// werden während des Ziehens blass (CSS: body.zieht-von-aus / zieht-von-ein).
+// Die Lage aller Buchsen wird einmal beim Anfassen gemessen (getBoundingClientRect für Hunderte Buchsen bei jeder
+// Mausbewegung wäre zu teuer) und neu, wenn die Wand rollt oder zoomt.
+const FANG = 34;
+function moeglicheZiele(von) {
+  const liste = [];
+  for (const el of document.querySelectorAll(".buchse")) {
+    if (el === von.el || el.dataset.richtung === von.richtung || el.dataset.modul === von.modul?.id) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue; // versteckt (zugeklappte Gruppe)
+    liste.push({ el, x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  }
+  return liste;
+}
+function naechstesZiel(x, y) {
+  // direkt auf einer Buchse: die gilt (auch wenn eine andere Mitte näher wäre)
+  const drauf = document.elementsFromPoint(x, y).find((el) => el.classList?.contains("buchse"));
+  if (drauf) return zug.ziele.find((z) => z.el === drauf) ?? null;
+  let best = null, d = FANG;
+  for (const z of zug.ziele) {
+    const dz = Math.hypot(z.x - x, z.y - y);
+    if (dz < d) { d = dz; best = z; }
+  }
+  return best;
+}
+function zielZeigen(z) {
+  if (zug.ziel?.el !== z?.el) {
+    zug.ziel?.el.classList.remove("ziel");
+    z?.el.classList.add("ziel");
+  }
+  zug.ziel = z;
+}
+for (const art of ["scroll", "wheel"]) window.addEventListener(art, () => { if (zug) zug.ziele = moeglicheZiele(zug.von); }, { passive: true, capture: true });
 
 window.addEventListener("pointermove", (ev) => {
   if (!zug || ev.pointerId !== zug.pointer) return;
   if (Math.hypot(ev.clientX - zug.start.x, ev.clientY - zug.start.y) > 6) zug.bewegt = true;
   const a = kabel.punktVon(zug.von.modul, zug.von.name, zug.von.richtung);
-  kabel.zeigeZug(a, lokal(ev.clientX, ev.clientY), zug.von.art);
+  const z = zug.bewegt ? naechstesZiel(ev.clientX, ev.clientY) : null;
+  zielZeigen(z);
+  // eingerastet: das Kabelende sitzt in der Buchse, nicht am Zeiger
+  kabel.zeigeZug(a, z ? lokal(z.x, z.y) : lokal(ev.clientX, ev.clientY), zug.von.art);
 });
 
 window.addEventListener("pointerup", (ev) => {
   if (!zug || ev.pointerId !== zug.pointer) return;
   kabel.zeigeZug(null);
-  // elementsFromPoint (alle übereinander): über der Buchse kann ein Kabel hängen
-  const ziel = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.classList?.contains("buchse"));
+  document.body.classList.remove("zieht-von-aus", "zieht-von-ein");
+  const ziel = zug.bewegt ? naechstesZiel(ev.clientX, ev.clientY)?.el : null;
+  zug.ziel?.el.classList.remove("ziel");
   if (zug.bewegt && ziel && ziel !== zug.von.el) stecke(zug.von, buchseInfo(ziel));
   else if (!zug.bewegt) {
     // nur angetippt: merken, das Gegenstück kommt mit dem nächsten Tippen
@@ -389,7 +434,7 @@ function stecke(a, b) {
 }
 
 // ---------- Gruppen (gruppen.js) und Zoom (ansicht.js) ----------
-gruppen = erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buchseGedrueckt, merkeBald, melde, ladeHerunter, zeitstempel, stummSchalten });
+gruppen = erstelleGruppen({ flaeche, lokal, module, kabel, neuesModul, buchseGedrueckt, merkeBald, melde, ladeHerunter, zeitstempel, stummSchalten, loescheModul: loesche }); // Runde 41: loescheModul für „Gruppe löschen“
 const rueckgaengig = erstelleRueckgaengig({ alsDaten, lade, module, kabel, neuesModul, loesche, gruppen, melde, merkeBald });
 {
   const leiste = hole("bedienung");
@@ -489,7 +534,8 @@ const rueckgaengig = erstelleRueckgaengig({ alsDaten, lade, module, kabel, neues
   const hilfe = document.querySelector(".hinweis-liste");
   for (const text of [
     "Doppelklick auf die freie Wand: Modul suchen und genau dort einsetzen.",
-    "Auswählen: auf der freien Wand ein Rechteck ziehen, oder Umschalt + Klick auf Titelleisten. Dann „Gruppe bilden“.",
+    "Auswählen: auf der freien Wand ein Rechteck ziehen (mit Umschalt, Strg oder Cmd: dazu), oder Umschalt/Strg/Cmd + Klick auf Titelleisten von Modulen und Gruppen. Strg/Cmd+A alles, Esc nichts. Markiertes zieht man gemeinsam. Dann „Gruppe bilden“, kopieren oder löschen.",
+    "Gruppenknöpfe: ± auf- und zuklappen, ↓ speichern, „löschen“ löscht die Gruppe mit allen Modulen (Strg+Z holt sie zurück), × löst sie auf (die Module bleiben).",
     "In einer Gruppe: Rechtsklick (am Handy lange drücken) auf eine Buchse legt sie nach außen, auf einen Drehknopf macht ihn zum Makro. Zugeklappt sieht man nur diese.",
     "„Als Gruppe einfügen“ holt eine Vorlage (z. B. ein Instrument) als zugeklappte Gruppe dazu; „Gruppe speichern“ (Knopf an der Gruppe) schreibt sie als Datei, „Gruppe laden“ holt sie in einen anderen Patch.",
     "Zoom: Strg + Mausrad oder − und +.",
@@ -516,6 +562,10 @@ function alsDaten() {
 }
 
 function lade(daten) {
+  // Runde 42: Klang-Gruppen aus klaenge.js neu bauen (auffrischen.js), damit alte Patches die neuen Klänge bekommen
+  const frisch = auffrischen(daten);
+  daten = frisch.daten;
+  if (frisch.anzahl) melde(`${frisch.anzahl} Klang-${frisch.anzahl === 1 ? "Gruppe" : "Gruppen"} auf den neuesten Stand gebracht.`);
   leere();
   // gemeinsames Tempo: gespeichert, sonst das des ersten Moduls mit BPM-Knopf (ältere Patches und Vorlagen)
   const t = daten.tempo ?? daten.module.find((m) => m.werte?.tempo > 30)?.werte.tempo;

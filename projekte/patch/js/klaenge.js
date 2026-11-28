@@ -297,82 +297,119 @@ const GLOCKE = k("Glocke", "Glocke: sechs Teiltöne (Pling) zu krummen Verhältn
 });
 
 // ---------- Instrumente ----------
-// Bläser (Runde 24: physikalisch). Vorher: Sägezahn durch Filter, und das klang nach Synthesizer. Jetzt ist die
-// Quelle ein Blasrohr (worklets.js): ein Rohr als Verzögerungsleitung mit einem Rohrblatt oder einer Luftkante. Der
-// Ton entsteht im Rohr selbst; die Hüllkurve gibt nicht die Lautstärke, sondern den ATEM (Druck). Mehr Druck = lauter
-// UND heller, beim Anblasen ein kurzes Suchen, bevor der Ton steht, und Luftrauschen, wo das Blatt nicht schließt.
-// Danach: ein Formant (Glocken-Filter, die Resonanz von Rohr und Trichter), ein Tiefpass, verzögertes Vibrato wie
-// gehabt (die zweite Hüllkurve blendet den LFO nach einer halben Sekunde ein).
-// Trompete: ein Blech-Modell (schwingende Lippen) sprang noch nicht verlässlich an; bis dahin ist sie ein angeblasenes
-// Saxophon-Rohr mit hartem Shaper und hellem Formant, also eine Annäherung.
-const BLAESER = k("Bläser", "Bläser: Klarinette, Saxophon, Flöte, Oboe, Trompete (Blasrohr: physikalisches Modell; einstimmig, Noten am Eingang)", [
-  m("nz", "notenZuTon"), m("gl", "glide"), m("br", "blasrohr"), m("vib", "lfo", { form: "sine" }),
-  m("vv", "verstaerker", { pegel: 0 }), m("hv", "huellkurve"), m("hk", "huellkurve"), m("sh", "shaper"),
-  m("f2", "filter"), m("f1", "filter"), m("end", "verstaerker", { pegel: 0.6 }),
-], [
-  ["nz", "Tonhöhe", "gl", "ein"], ["gl", "aus", "br", "Tonhöhe"], ["vib", "aus", "vv", "ein"], ["vv", "aus", "br", "Tonhöhe"],
-  ["nz", "Takt", "hv", "Auslöser"], ["hv", "aus", "vv", "Steuerung"], ["nz", "Takt", "hk", "Auslöser"], ["hk", "aus", "br", "Druck"],
-  ["br", "aus", "sh", "ein"], ["sh", "aus", "f2", "ein"], ["f2", "aus", "f1", "ein"], ["f1", "aus", "end", "ein"],
-], ["end", ["nz", "Noten", "ein", "noten"]], [["br", "staerke"], ["br", "blatt"], ["br", "luft"], ["vib", "tiefe"]], {
-  Klarinette: { werte: {
-    gl: { zeit: 0.02 }, br: { art: "klarinette", frequenz: 261.63, staerke: 1, blatt: 0.5, luft: 0.08, pegel: 0.8 }, vib: { tempo: 5, tiefe: 0.004 },
-    hv: { a: 0.6, d: 0.1, s: 1, r: 0.1 }, hk: { a: 0.04, d: 0.2, s: 1, r: 0.06 }, sh: { art: "weich", antrieb: 1, nass: 0, trocken: 1 },
-    f2: { typ: "peaking", grenze: 1500, resonanz: 1.5, mod: 0 }, f1: { typ: "lowpass", grenze: 5000, resonanz: 0.7, mod: 0 } } },
-  Saxophon: { werte: {
-    gl: { zeit: 0.03 }, br: { art: "saxophon", frequenz: 261.63, staerke: 0.9, blatt: 0.7, luft: 0.15, pegel: 2.5 }, vib: { tempo: 5, tiefe: 0.01 },
-    hv: { a: 0.5, d: 0.1, s: 1, r: 0.1 }, hk: { a: 0.04, d: 0.2, s: 1, r: 0.08 }, sh: { art: "weich", antrieb: 1.5, nass: 0.5, trocken: 0.5 },
-    f2: { typ: "peaking", grenze: 1300, resonanz: 1.5, mod: 0 }, f1: { typ: "lowpass", grenze: 4500, resonanz: 0.7, mod: 0 } } },
-  "Flöte": { werte: {
-    gl: { zeit: 0.02 }, br: { art: "floete", frequenz: 261.63, staerke: 0.75, blatt: 0.5, luft: 0.3, pegel: 0.6 }, vib: { tempo: 5, tiefe: 0.008 },
-    hv: { a: 0.4, d: 0.1, s: 1, r: 0.1 }, hk: { a: 0.06, d: 0.2, s: 1, r: 0.1 }, sh: { art: "weich", antrieb: 1, nass: 0, trocken: 1 },
-    f2: { typ: "peaking", grenze: 800, resonanz: 0.7, mod: 0 }, f1: { typ: "lowpass", grenze: 6000, resonanz: 0.7, mod: 0 } } },
-  Oboe: { werte: {
-    gl: { zeit: 0.02 }, br: { art: "saxophon", frequenz: 261.63, staerke: 1, blatt: 1, luft: 0.08, pegel: 2.5 }, vib: { tempo: 5, tiefe: 0.006 },
-    hv: { a: 0.5, d: 0.1, s: 1, r: 0.1 }, hk: { a: 0.03, d: 0.2, s: 1, r: 0.06 }, sh: { art: "hart", antrieb: 1.5, nass: 0.5, trocken: 0.5 },
-    f2: { typ: "peaking", grenze: 1400, resonanz: 4, mod: 0 }, f1: { typ: "lowpass", grenze: 5000, resonanz: 0.7, mod: 0 } } },
-  Trompete: { werte: {
-    gl: { zeit: 0.02 }, br: { art: "saxophon", frequenz: 261.63, staerke: 1.05, blatt: 0.8, luft: 0.05, pegel: 1 }, vib: { tempo: 5.5, tiefe: 0.005 },
-    hv: { a: 0.6, d: 0.1, s: 1, r: 0.1 }, hk: { a: 0.03, d: 0.2, s: 1, r: 0.06 }, sh: { art: "weich", antrieb: 4, nass: 1, trocken: 0 },
-    f2: { typ: "peaking", grenze: 1200, resonanz: 1.2, mod: 0 }, f1: { typ: "lowpass", grenze: 3500, resonanz: 1.5, mod: 0 } } },
+// Bläser und Streicher (Runde 40): subtraktiv, wie die Presets in Abletons „Analog“ (ohne Samples).
+// Die physikalischen Modelle (Runde 24 bis 39: Blasrohr und Bogen mit gemessenem Korpus) klangen trotz aller Messung
+// nicht. Ein Modell, das 90 % trifft, klingt wie ein kaputtes Instrument; ein Synthesizer, der gar nicht erst so tut,
+// klingt wie ein Synthesizer, und das ist musikalisch brauchbar. Darum hier der Weg der Synth-Presets: wenige
+// Merkmale, die das Ohr einem Instrument zuordnet, deutlich gemacht. Blasrohr, Bogen und Korpus bleiben als einzelne
+// Module (Gruppe Physik), als Geräuschquellen.
+//
+// Eine Stimme (vier davon über den Verteiler, also Akkorde):
+//   o1, o2   zwei Oszillatoren; o2 ein paar Cent verstimmt (Schwebung = „mehrere Spieler“) oder eine Oktave höher
+//   x        Pegel von o2
+//   r        Atemrauschen: gemeinsames Rauschen (ra → Bandpass rb), geöffnet von der Lautstärke-Hüllkurve dieser Stimme
+//   fi       Tiefpass je Stimme. Seine Grenze bewegen drei Dinge (alles in Oktaven, über „Mod“ des Filters):
+//              f → a  die Filter-Hüllkurve, mal (Grundpegel von a + Anschlag): fester gespielt, heller. Das ist bei
+//                     Blech das Wichtigste: Ein Horn klingt beim Anblasen erst dunkel und öffnet sich („Blat“).
+//              t      die Tonhöhe selbst (Keytracking): ohne sie klingen hohe Töne dumpfer als tiefe, weil dieselbe
+//                     Grenze bei hohen Tönen weniger Obertöne durchlässt. Pegel von t = Anteil / Mod.
+//   p        ein Hauch Filter-Hüllkurve auf die Tonhöhe: der Ton setzt ein paar Cent zu hoch ein und fällt zurück.
+//            Bei Blech hört man das als Anblasen, bei Streichern bleibt p auf 0.
+//   h, v     Lautstärke-Hüllkurve und Verstärker
+// Gemeinsam: Vibrato-LFO auf alle Tonhöhen, Hochpass (nimmt den Synth-Matsch unter 100 bis 200 Hz), Chorus (bei
+// Streichern das „Ensemble“ der alten String-Machines wie Solina und Logan: aus einer Stimme werden scheinbar viele).
+function synthStimme(i) {
+  const o1 = `o1${i}`, o2 = `o2${i}`, x = `x${i}`, r = `r${i}`, f = `f${i}`, a = `a${i}`, t = `t${i}`, fi = `fi${i}`, p = `p${i}`, h = `h${i}`, v = `v${i}`;
+  return {
+    module: [m(o1, "oszillator"), m(o2, "oszillator"), m(x, "verstaerker"), m(r, "verstaerker", { pegel: 0 }), m(f, "huellkurve"), m(a, "verstaerker"),
+      m(t, "verstaerker"), m(fi, "filter"), m(p, "verstaerker", { pegel: 0 }), m(h, "huellkurve"), m(v, "verstaerker", { pegel: 0 })],
+    kabel: [
+      ["vt", `Ton ${i}`, o1, "Tonhöhe"], ["vt", `Ton ${i}`, o2, "Tonhöhe"], ["vib", "aus", o1, "Tonhöhe"], ["vib", "aus", o2, "Tonhöhe"],
+      ["vt", `Takt ${i}`, h, "Auslöser"], ["vt", `Takt ${i}`, f, "Auslöser"],
+      [f, "aus", a, "ein"], ["vt", `Anschlag ${i}`, a, "Steuerung"], [a, "aus", fi, "Grenze"], ["vt", `Ton ${i}`, t, "ein"], [t, "aus", fi, "Grenze"],
+      [f, "aus", p, "ein"], [p, "aus", o1, "Tonhöhe"], [p, "aus", o2, "Tonhöhe"],
+      [o1, "aus", fi, "ein"], [o2, "aus", x, "ein"], [x, "aus", fi, "ein"],
+      ["rb", "aus", r, "ein"], [h, "aus", r, "Steuerung"], [r, "aus", fi, "ein"],
+      [fi, "aus", v, "ein"], [h, "aus", v, "Steuerung"], [v, "aus", "hp", "ein"],
+    ],
+  };
+}
+const sst = [1, 2, 3, 4].map(synthStimme);
+const SYNTH_MODULE = (endPegel) => [
+  m("vt", "verteiler"), m("vib", "lfo", { form: "sine" }), m("ra", "rauschen", { farbe: "rosa", pegel: 0 }),
+  m("rb", "filter", { typ: "bandpass", grenze: 2500, resonanz: 0.8, mod: 0 }), ...sst.flatMap((x) => x.module),
+  m("hp", "filter", { typ: "highpass", grenze: 120, resonanz: 0.7, mod: 0 }), m("ch", "chorus"), m("end", "verstaerker", { pegel: endPegel }),
+];
+const SYNTH_KABEL = [...sst.flatMap((x) => x.kabel), ["ra", "aus", "rb", "ein"], ["hp", "aus", "ch", "ein"], ["ch", "aus", "end", "ein"]];
+// Ein Preset in Worten: o1/o2 Form, Verstimmung von o2 (Cent; jede Stimme etwas anders, wie bei analogen Synths, deren
+// Oszillatoren nie ganz gleich laufen), Filter, beide Hüllkurven, wie stark Anschlag und Hüllkurve das Filter öffnen.
+const VERSATZ = [0, 1.3, -0.9, 0.6]; // Cent je Stimme zusätzlich
+function synth({ o1 = "sawtooth", o2 = "sawtooth", okt2 = 0, fein = 7, x = 0.7, typ = "lowpass", grenze = 2000, q = 0.7, mod = 3,
+  fh, amt = 0.2, spur = 0.5, tonh = 0, hk, atem = 0, atemBand = 2500, vib = [5, 0], hp = 120, chorus = [0.5, 0.004, 0.4], modus = "poly", end }) {
+  const w = {
+    vt: { modus }, vib: { tempo: vib[0], tiefe: vib[1] }, ra: { pegel: atem }, rb: { grenze: atemBand },
+    hp: { grenze: hp }, ch: { tempo: chorus[0], tiefe: chorus[1], mix: chorus[2] }, end: { pegel: end },
+  };
+  [1, 2, 3, 4].forEach((i) => Object.assign(w, {
+    [`o1${i}`]: { frequenz: 261.63, form: o1, fein: VERSATZ[i - 1] },
+    [`o2${i}`]: { frequenz: 261.63 * 2 ** okt2, form: o2, fein: fein + VERSATZ[i - 1] * 2 },
+    [`x${i}`]: { pegel: x }, [`f${i}`]: fh, [`a${i}`]: { pegel: amt }, [`t${i}`]: { pegel: Math.min(1, spur / Math.max(0.1, mod)) },
+    [`fi${i}`]: { typ, grenze, resonanz: q, mod }, [`p${i}`]: { pegel: tonh }, [`h${i}`]: hk,
+  }));
+  return { werte: w, ...(atem ? {} : { aus: ["ra", "rb"] }) };
+}
+
+// Streicher: Sägezähne (die Bogenbewegung ist fast ein Sägezahn, Helmholtz), langsamer Einsatz, Ensemble-Chorus.
+// Solo-Instrumente einstimmig (mono, legato) mit Vibrato; die Fläche ohne Vibrato, das Chorus schwebt genug.
+const STREICHER = k("Streicher", "Streicher (Synth, vierstimmig, wie Abletons Analog): Ensemble, Geige, Bratsche, Cello, Pizzicato, Tremolo-Fläche", [
+  ...SYNTH_MODULE(0.12),
+], SYNTH_KABEL, ["end", ["vt", "Noten", "ein", "noten"]], [["hp", "grenze"], ["ch", "mix"], ["vib", "tiefe"], ["vt", "anzahl"]], {
+  Ensemble: synth({ fein: 9, x: 0.8, grenze: 1800, mod: 2, fh: { a: 0.5, d: 1, s: 0.8, r: 1 }, amt: 0.3, spur: 0.6,
+    hk: { a: 0.35, d: 0.5, s: 0.9, r: 0.9 }, vib: [5, 0], hp: 180, chorus: [0.6, 0.006, 0.75], end: 0.1 }),
+  Geige: synth({ fein: 5, x: 0.5, grenze: 2400, q: 1.1, mod: 2, fh: { a: 0.15, d: 0.4, s: 0.85, r: 0.3 }, amt: 0.35, spur: 0.8,
+    hk: { a: 0.12, d: 0.3, s: 0.95, r: 0.3 }, vib: [5.5, 0.008], hp: 220, chorus: [0.4, 0.002, 0.25], modus: "mono", end: 0.2,
+    atem: 0.04, atemBand: 3500 }),
+  Bratsche: synth({ fein: 5, x: 0.5, grenze: 1800, q: 1, mod: 2, fh: { a: 0.17, d: 0.4, s: 0.85, r: 0.35 }, amt: 0.35, spur: 0.7,
+    hk: { a: 0.14, d: 0.3, s: 0.95, r: 0.35 }, vib: [5.3, 0.007], hp: 150, chorus: [0.4, 0.002, 0.25], modus: "mono", end: 0.2,
+    atem: 0.035, atemBand: 3000 }),
+  // Cello: o2 Rechteck, eine Oktave tiefer, gibt Bauch (ungerade Obertöne unter dem Grundton)
+  Cello: synth({ o2: "square", okt2: -1, fein: 3, x: 0.35, grenze: 1300, q: 1, mod: 2, fh: { a: 0.18, d: 0.4, s: 0.85, r: 0.4 }, amt: 0.35,
+    spur: 0.7, hk: { a: 0.16, d: 0.3, s: 0.95, r: 0.45 }, vib: [5.3, 0.006], hp: 60, chorus: [0.4, 0.002, 0.2], modus: "mono", end: 0.2,
+    atem: 0.03, atemBand: 2200 }),
+  // Pizzicato: kein Sustain, die Filter-Hüllkurve fällt schneller als die Lautstärke: hell gezupft, dann dumpf
+  Pizzicato: synth({ fein: 4, x: 0.4, grenze: 500, q: 1.2, mod: 4, fh: { a: 0.001, d: 0.12, s: 0, r: 0.1 }, amt: 0.4, spur: 0.8,
+    hk: { a: 0.002, d: 0.35, s: 0, r: 0.25 }, vib: [5, 0], hp: 150, chorus: [0.5, 0.003, 0.3], end: 0.18 }),
+  // Tremolo-Fläche: Vibrato als schnelles Zittern der Tonhöhe (11 Hz) über einer dunklen Fläche, für Spannung
+  "Tremolo-Fläche": synth({ fein: 12, x: 0.9, grenze: 1100, q: 0.9, mod: 2, fh: { a: 1.5, d: 2, s: 0.7, r: 2 }, amt: 0.4, spur: 0.5,
+    hk: { a: 0.8, d: 1, s: 0.9, r: 2 }, vib: [11, 0.004], hp: 160, chorus: [0.3, 0.007, 0.8], end: 0.1 }),
 });
 
-// Runde 25: Bläser vorerst aus Menü und Suche (klingen noch nicht; später ein Sampler-Instrument aus eigenen
-// Saxophon-Aufnahmen). Die Gruppe bleibt, damit gespeicherte Patches weiter laden.
-BLAESER.versteckt = true;
-
-// Streicher (Runde 24: physikalisch). Die Quelle ist ein Bogen auf einer Saite (worklets.js): Haften und Rutschen,
-// daraus die Helmholtz-Bewegung (ein Sägezahn, aber einer, der lebt: er braucht beim Anstrich einen Moment, rauscht
-// am Bogen, kratzt bei zu viel Druck). Die Hüllkurve ist die Bogengeschwindigkeit. Danach der Korpus: drei
-// Glocken-Filter (Luft im Korpus um 280 Hz, Holz um 450 Hz, der „Brückenbuckel“ um 2,5 kHz bei der Geige).
-// Pizzicato: gezupft statt gestrichen, also die Saite aus Karplus-Strong (Modul „Saite“), der Bogen ist aus.
-// Frequenz überall 261,63 Hz (C4): „Noten → Ton“ rechnet ab C4, so klingt jede Note, wie sie gespielt wird. Ein Cello
-// ist ein Cello, weil man es tief spielt (und durch seinen Korpus), nicht weil der Knopf tiefer steht.
-const STREICHER = k("Streicher", "Streicher: Geige, Bratsche, Cello, Pizzicato (Bogen: physikalisches Modell; einstimmig)", [
-  m("nz", "notenZuTon"), m("gl", "glide"), m("bo", "bogen"), m("sa", "saite"),
-  m("vib", "lfo", { form: "sine" }), m("vv", "verstaerker", { pegel: 0 }), m("hv", "huellkurve"), m("hk", "huellkurve"),
-  m("b1", "filter"), m("b2", "filter"), m("b3", "filter"), m("f1", "filter"),
-  m("end", "verstaerker", { pegel: 0.8 }),
-], [
-  ["nz", "Tonhöhe", "gl", "ein"], ["gl", "aus", "bo", "Tonhöhe"], ["gl", "aus", "sa", "Tonhöhe"], ["vib", "aus", "vv", "ein"], ["vv", "aus", "bo", "Tonhöhe"],
-  ["nz", "Takt", "hv", "Auslöser"], ["hv", "aus", "vv", "Steuerung"], ["nz", "Takt", "hk", "Auslöser"], ["hk", "aus", "bo", "Druck"], ["nz", "Takt", "sa", "Zupfen"],
-  ["bo", "aus", "b1", "ein"], ["sa", "aus", "b1", "ein"], ["b1", "aus", "b2", "ein"], ["b2", "aus", "b3", "ein"], ["b3", "aus", "f1", "ein"], ["f1", "aus", "end", "ein"],
-], ["end", ["nz", "Noten", "ein", "noten"]], [["bo", "staerke"], ["bo", "blatt"], ["bo", "luft"], ["vib", "tiefe"]], {
-  Geige: { werte: {
-    end: { pegel: 0.8 }, gl: { zeit: 0.05 }, bo: { frequenz: 261.63, staerke: 1, blatt: 0.6, luft: 0.3, pegel: 0.7 }, vib: { tempo: 5.5, tiefe: 0.012 }, hv: { a: 0.4, d: 0.1, s: 1, r: 0.2 },
-    hk: { a: 0.12, d: 0.2, s: 1, r: 0.15 }, b1: { typ: "peaking", grenze: 280, resonanz: 3, mod: 0 }, b2: { typ: "peaking", grenze: 450, resonanz: 2, mod: 0 },
-    b3: { typ: "peaking", grenze: 2600, resonanz: 1, mod: 0 }, f1: { typ: "lowpass", grenze: 7000, resonanz: 0.7, mod: 0 } }, aus: ["sa"] },
-  Bratsche: { werte: {
-    end: { pegel: 0.8 }, gl: { zeit: 0.05 }, bo: { frequenz: 261.63, staerke: 1, blatt: 0.6, luft: 0.3, pegel: 0.7 }, vib: { tempo: 5.2, tiefe: 0.012 }, hv: { a: 0.45, d: 0.1, s: 1, r: 0.2 },
-    hk: { a: 0.14, d: 0.2, s: 1, r: 0.18 }, b1: { typ: "peaking", grenze: 230, resonanz: 3, mod: 0 }, b2: { typ: "peaking", grenze: 380, resonanz: 2, mod: 0 },
-    b3: { typ: "peaking", grenze: 2000, resonanz: 1, mod: 0 }, f1: { typ: "lowpass", grenze: 5500, resonanz: 0.7, mod: 0 } }, aus: ["sa"] },
-  Cello: { werte: {
-    end: { pegel: 0.8 }, gl: { zeit: 0.06 }, bo: { frequenz: 261.63, staerke: 1, blatt: 0.65, luft: 0.25, pegel: 0.9 }, vib: { tempo: 5, tiefe: 0.011 }, hv: { a: 0.5, d: 0.1, s: 1, r: 0.2 },
-    hk: { a: 0.16, d: 0.2, s: 1, r: 0.25 }, b1: { typ: "peaking", grenze: 110, resonanz: 3, mod: 0 }, b2: { typ: "peaking", grenze: 220, resonanz: 2, mod: 0 },
-    b3: { typ: "peaking", grenze: 1200, resonanz: 1, mod: 0 }, f1: { typ: "lowpass", grenze: 4000, resonanz: 0.7, mod: 0 } }, aus: ["sa"] },
-  Pizzicato: { werte: {
-    end: { pegel: 0.35 }, gl: { zeit: 0.001 }, sa: { frequenz: 261.63, klingen: 0.993, hell: 0.2 }, vib: { tempo: 5, tiefe: 0 },
-    b1: { typ: "peaking", grenze: 280, resonanz: 3, mod: 0 }, b2: { typ: "peaking", grenze: 450, resonanz: 2, mod: 0 },
-    b3: { typ: "peaking", grenze: 2600, resonanz: 1, mod: 0 }, f1: { typ: "lowpass", grenze: 4000, resonanz: 0.7, mod: 0 } }, aus: ["bo"] },
+// Bläser: Blech lebt von der Filter-Hüllkurve (dunkel → hell → etwas zurück) und dem Anschlag auf diese Hüllkurve;
+// Holz von der Form: Klarinette Rechteck (fast nur ungerade Obertöne, wie das zylindrische Rohr), Flöte Dreieck
+// (fast reiner Grundton) mit viel Atem, Oboe Sägezahn durch einen Bandpass (der „nasale“ Formant um 1,2 kHz),
+// Saxophon Sägezahn und Rechteck mit Resonanz (das Näseln) und Atem.
+const BLAESER = k("Bläser", "Bläser (Synth, vierstimmig, wie Abletons Analog): Blechsatz, Trompete, Horn, Saxophon, Klarinette, Flöte, Oboe", [
+  ...SYNTH_MODULE(0.12),
+], SYNTH_KABEL, ["end", ["vt", "Noten", "ein", "noten"]], [["ra", "pegel"], ["ch", "mix"], ["vib", "tiefe"], ["vt", "anzahl"]], {
+  Blechsatz: synth({ fein: 6, x: 0.8, grenze: 350, q: 1, mod: 3.5, fh: { a: 0.07, d: 0.5, s: 0.55, r: 0.25 }, amt: 0.3, spur: 0.8, tonh: 0.006,
+    hk: { a: 0.04, d: 0.3, s: 0.9, r: 0.25 }, vib: [5, 0], hp: 110, chorus: [0.5, 0.003, 0.3], end: 0.1 }),
+  Trompete: synth({ fein: 3, x: 0.5, grenze: 500, q: 1.3, mod: 3.5, fh: { a: 0.04, d: 0.35, s: 0.6, r: 0.15 }, amt: 0.3, spur: 0.9, tonh: 0.008,
+    hk: { a: 0.03, d: 0.2, s: 0.95, r: 0.15 }, vib: [5.6, 0.006], hp: 180, chorus: [0.4, 0.001, 0.1], modus: "mono", end: 0.2,
+    atem: 0.02, atemBand: 3000 }),
+  Horn: synth({ o2: "triangle", fein: 4, x: 0.6, grenze: 220, q: 0.8, mod: 3, fh: { a: 0.12, d: 0.6, s: 0.5, r: 0.4 }, amt: 0.2, spur: 0.7, tonh: 0.003,
+    hk: { a: 0.08, d: 0.4, s: 0.9, r: 0.4 }, vib: [5, 0.003], hp: 70, chorus: [0.4, 0.003, 0.3], end: 0.12 }),
+  Saxophon: synth({ o2: "square", fein: 2, x: 0.6, grenze: 700, q: 3, mod: 2.5, fh: { a: 0.05, d: 0.4, s: 0.7, r: 0.15 }, amt: 0.25, spur: 0.7, tonh: 0.004,
+    hk: { a: 0.04, d: 0.2, s: 0.95, r: 0.15 }, vib: [4.5, 0.005], hp: 140, chorus: [0.4, 0.001, 0.1], modus: "mono", end: 0.18,
+    atem: 0.05, atemBand: 2000 }),
+  Klarinette: synth({ o1: "square", o2: "square", fein: 2, x: 0.3, grenze: 1600, q: 0.8, mod: 1.5, fh: { a: 0.06, d: 0.3, s: 0.9, r: 0.1 }, amt: 0.3,
+    spur: 0.9, hk: { a: 0.06, d: 0.2, s: 0.95, r: 0.1 }, vib: [5, 0], hp: 120, chorus: [0.4, 0.001, 0.1], modus: "mono", end: 0.16,
+    atem: 0.03, atemBand: 2500 }),
+  "Flöte": synth({ o1: "triangle", o2: "sine", okt2: 1, fein: 0, x: 0.15, grenze: 3500, q: 0.7, mod: 1, fh: { a: 0.08, d: 0.3, s: 0.9, r: 0.15 }, amt: 0.2,
+    spur: 1, hk: { a: 0.09, d: 0.2, s: 0.9, r: 0.15 }, vib: [5.3, 0.006], hp: 200, chorus: [0.4, 0.001, 0.1], modus: "mono", end: 0.28,
+    atem: 0.15, atemBand: 3000 }),
+  Oboe: synth({ fein: 2, x: 0.3, typ: "bandpass", grenze: 1200, q: 1.4, mod: 1, fh: { a: 0.05, d: 0.3, s: 0.9, r: 0.1 }, amt: 0.2, spur: 0.5,
+    hk: { a: 0.05, d: 0.2, s: 0.95, r: 0.1 }, vib: [5, 0.005], hp: 250, chorus: [0.4, 0.001, 0.1], modus: "mono", end: 0.7,
+    atem: 0.02, atemBand: 3000 }),
 });
 
 // Trommel (Runde 24): Schlagzeug aus Teilen, wie die Drum-Synths in Ableton (DS Kick, DS Snare, DS HH …) oder eine
@@ -612,9 +649,174 @@ const GLITZER_INSTRUMENT = k("Glitzer-Instrument", "Glitzer-Instrument: Noten we
     zg: { rate: 1500 }, tz: { staerke: 2 }, qz: { b: 0.01 }, p3: { frequenz: 1046.5, abklingen: 0.03, laut: 0.12, steigen: 0.5 }, ec: { zeit: 0.19, rueck: 0.35, nass: 0.3 } } },
 });
 
+// ---------- Runde 37: unheimliche Gruppen ----------
+// Unterton-Stimme: Noten → Grundton eines Unterton-Oszillators (Mixtur-Trautonium), ein Bandpass formt eine Stimme
+// daraus, eine Hüllkurve gibt Atem, der Endloshall den Raum. Glide: die Töne gleiten wie auf Salas Saitenmanual.
+const UNTERTON_STIMME = k("Unterton-Stimme", "Unterton-Stimme: Mixtur-Trautonium (Untertöne f/2, f/3 …): Die Vögel, Orgel der Tiefe, Sirene (Noten am Eingang)", [
+  m("nz", "notenZuTon"), m("gl", "glide", { zeit: 0.08 }), m("ut", "unterton", { frequenz: 261.63 }), m("bp", "filter", { typ: "bandpass", grenze: 2500, resonanz: 3, mod: 0 }),
+  m("hk", "huellkurve"), m("vc", "verstaerker", { pegel: 0 }), m("eh", "endloshall", { mix: 0.25, nachhall: 3 }), m("end", "verstaerker", { pegel: 1.3 }),
+], [
+  ["nz", "Tonhöhe", "gl", "ein"], ["gl", "aus", "ut", "Tonhöhe"], ["ut", "aus", "bp", "ein"], ["bp", "aus", "vc", "ein"],
+  ["nz", "Takt", "hk", "Auslöser"], ["hk", "aus", "vc", "Steuerung"], ["vc", "aus", "eh", "ein"], ["eh", "aus", "end", "ein"],
+], ["end", ["nz", "Noten", "ein", "noten"]], [["ut", "n2"], ["bp", "grenze"], ["eh", "mix"], ["gl", "zeit"]], {
+  "Die Vögel": { werte: {
+    // Runde 39: Mit dem reparierten Glide stimmen die Töne jetzt; vorher lagen sie bis zu einer Oktave zu hoch und
+    // damit näher am Bandpass. Darum steht der Vogel-Formant jetzt tiefer (1,4 kHz statt 2,5 kHz) und breiter.
+    gl: { zeit: 0.08 }, ut: { n1: 3, n2: 5, n3: 7, n4: 11, p0: 0.3, p1: 0.5, p2: 0.4, p3: 0.3, p4: 0.2, puls: 0 },
+    bp: { typ: "bandpass", grenze: 1400, resonanz: 0.9 }, hk: { a: 0.005, d: 0.15, s: 0.2, r: 0.2 }, eh: { mix: 0.25, nachhall: 3, groesse: 0.8 } } },
+  "Orgel der Tiefe": { werte: {
+    gl: { zeit: 0.02 }, ut: { n1: 2, n2: 3, n3: 4, n4: 6, p0: 0.5, p1: 0.5, p2: 0.4, p3: 0.3, p4: 0.2, puls: 0.5 },
+    bp: { typ: "lowpass", grenze: 1200, resonanz: 1 }, hk: { a: 0.3, d: 1, s: 0.8, r: 2 }, eh: { mix: 0.5, nachhall: 12, groesse: 2 } } },
+  Sirene: { werte: {
+    gl: { zeit: 0.6 }, ut: { n1: 2, n2: 5, n3: 9, n4: 13, p0: 0.4, p1: 0.4, p2: 0.3, p3: 0.2, p4: 0.1, puls: 0.2 },
+    bp: { typ: "bandpass", grenze: 900, resonanz: 2.5 }, hk: { a: 0.5, d: 0.5, s: 1, r: 3 }, eh: { mix: 0.4, nachhall: 8, groesse: 1.5 } } },
+});
+
+// Metall gestrichen: Noten geben die Höhe, die Hüllkurve den Bogendruck. Kurze Hüllkurve = angeschlagen.
+const METALL_GESTRICHEN = k("Metall gestrichen", "Metall gestrichen: Waterphone, singende Säge, Klangschale, Stab angeschlagen (Resonatoren, dauernd angeregt; Noten am Eingang)", [
+  m("nz", "notenZuTon"), m("mt", "metall", { druck: 0, frequenz: 261.63 }), m("hk", "huellkurve"), m("eh", "endloshall", { mix: 0.35, nachhall: 6 }),
+  m("end", "verstaerker", { pegel: 0.45 }),
+], [
+  ["nz", "Tonhöhe", "mt", "Tonhöhe"], ["nz", "Takt", "hk", "Auslöser"], ["hk", "aus", "mt", "Druck"], ["mt", "aus", "eh", "ein"], ["eh", "aus", "end", "ein"],
+], ["end", ["nz", "Noten", "ein", "noten"]], [["mt", "wasser"], ["mt", "rauheit"], ["eh", "mix"]], {
+  Waterphone: { werte: { mt: { material: "waterphone", wasser: 0.8, rauheit: 0.6, abklingen: 6, druck: 0 }, hk: { a: 0.4, d: 2, s: 0.6, r: 3 }, eh: { mix: 0.45, nachhall: 10 } } },
+  "Singende Säge": { werte: { mt: { material: "stab", wasser: 0.35, rauheit: 0.1, abklingen: 2, druck: 0 }, hk: { a: 0.3, d: 0.5, s: 0.8, r: 1.5 }, eh: { mix: 0.3, nachhall: 5 } } },
+  Klangschale: { werte: { mt: { material: "schale", wasser: 0.05, rauheit: 0.2, abklingen: 8, druck: 0 }, hk: { a: 1.5, d: 2, s: 0.7, r: 4 }, eh: { mix: 0.4, nachhall: 12 } } },
+  "Stab angeschlagen": { werte: { mt: { material: "stab", wasser: 0, rauheit: 0.5, abklingen: 1.5, druck: 0 }, hk: { a: 0.001, d: 0.04, s: 0, r: 0.04 }, eh: { mix: 0.25, nachhall: 3 } } },
+});
+
+// Glitch-Kette: ein Effekt als Gruppe. Ton hinein, Takt hinein (eine schnelle Sechzehntel), heraus kommt er kaputt.
+const GLITCH_KETTE = k("Glitch-Kette", "Glitch-Kette: Stotterer → CD-Springer → Codec, als ein Effekt (leicht, kaputt, zerstört; Ton und Takt am Eingang)", [
+  m("st", "stotterer"), m("cd", "cdspringer"), m("co", "codec"), m("end", "verstaerker", { pegel: 1 }),
+], [["st", "aus", "cd", "ein"], ["cd", "aus", "co", "ein"], ["co", "aus", "end", "ein"]],
+["end", ["st", "ein", "ein", "ton"], ["st", "Takt", "ein", "takt"]], [["st", "chance"], ["st", "wuerfeln"], ["cd", "dichte"], ["co", "bitrate"]], {
+  Leicht: { werte: { st: { teilung: "0.25", wdh: 2, chance: 0.25, wuerfeln: 0.2 }, cd: { dichte: 0.1, aussetzer: 0.1 }, co: { bitrate: 0.8, flackern: 0.05, stufen: 0 } } },
+  Kaputt: { werte: { st: { teilung: "0.125", wdh: 4, chance: 0.5, wuerfeln: 0.6 }, cd: { dichte: 1, aussetzer: 0.25 }, co: { bitrate: 0.35, flackern: 0.2, stufen: 3 } } },
+  "Zerstört": { werte: { st: { teilung: "0.0625", wdh: 8, chance: 0.9, wuerfeln: 1, fall: -2 }, cd: { dichte: 4, aussetzer: 0.5 }, co: { bitrate: 0.08, flackern: 0.6, stufen: 6, bandbreite: 4000 } } },
+});
+
+// ---------- Runde 42: Silent Hill (Akira Yamaoka) ----------
+// Fünf Gruppen für die Klanglandschaften: Sirene, Industrie, Rost, Radio, Nebel. Vorlagen dazu in vorlagen-silenthill.js.
+// Was Yamaoka macht (2001, Silent Hill 2 und 3): Industrial und Musique concrète statt Musik. Metall, das geschlagen und
+// gerieben wird, Maschinen, die nie ganz rund laufen, ein Radio, das rauscht, wenn etwas näher kommt. Dazwischen
+// Stille und Nebel. Der Übergang in die „andere Welt“ kündigt sich mit einer Luftschutzsirene an.
+
+// Sirene: eine mechanische Sirene ist eine Scheibe mit Löchern, durch die Luft geblasen wird; jedes Loch ein Stoß, also
+// ein Sägezahn-ähnlicher Ton, dessen Höhe mit der Drehzahl steigt. Anlaufen dauert Sekunden, oben bleibt sie, dann fällt
+// sie langsam. Zwei Scheiben im Verhältnis 1,19 (kleine Terz) geben den Doppelklang der deutschen Sirenen.
+// Höhe: LFO (sehr langsam) → „kleiner als 0,6“ schneidet oben ab (dort bleibt die Sirene stehen) → mal 0,9 minus 0,1.
+// Lautstärke folgt der Höhe (0,55 + 0,6 · Höhe): unten ist sie still, wie eine echte, die erst Luft braucht.
+// Von außen (Eingang „B“ an „ad“) kann etwas anderes die Höhe schieben: Preset „Einmal (von außen)“ hört nur darauf.
+const SIRENE = k("Sirene", "Sirene (Silent Hill): Luftschutzsirene, zwei Scheiben in kleiner Terz, steigt, bleibt, fällt; fern, nah, einmal von außen", [
+  m("lf", "lfo", { form: "sine", tempo: 0.045, tiefe: 1 }), m("kp", "mathe", { art: "3", b: 0.6, faktor: 1, versatz: 0 }),
+  m("ad", "mathe", { art: "0", b: 0, faktor: 0.9, versatz: -0.1 }), m("zu", "zufall", { art: "spaziergang", zeit: 0.4, staerke: 0.025, mitte: 0 }),
+  m("o1", "oszillator", { frequenz: 300, form: "sawtooth" }), m("o2", "oszillator", { frequenz: 357, form: "square" }),
+  m("mi", "mischer", { k1: 0.6, k2: 0.3 }), m("sh", "shaper", { art: "weich", antrieb: 3, nass: 0.7, trocken: 0.3 }),
+  m("lp", "filter", { typ: "lowpass", grenze: 1600, resonanz: 0.9, mod: 1 }), m("lv", "mathe", { art: "0", b: 0, faktor: 0.6, versatz: 0.55 }),
+  m("vc", "verstaerker", { pegel: 0 }), m("ha", "hall", { zeit: 7, daempfung: 0.6, vor: 0.05, mix: 0.45 }), m("end", "verstaerker", { pegel: 0.8 }),
+], [
+  ["lf", "aus", "kp", "A"], ["kp", "aus", "ad", "A"], ["ad", "aus", "o1", "Tonhöhe"], ["ad", "aus", "o2", "Tonhöhe"], ["zu", "aus", "o1", "Tonhöhe"], ["zu", "aus", "o2", "Tonhöhe"],
+  ["o1", "aus", "mi", "1"], ["o2", "aus", "mi", "2"], ["mi", "aus", "sh", "ein"], ["sh", "aus", "lp", "ein"], ["ad", "aus", "lp", "Grenze"],
+  ["ad", "aus", "lv", "A"], ["lv", "aus", "vc", "Steuerung"], ["lp", "aus", "vc", "ein"], ["vc", "aus", "ha", "ein"], ["ha", "aus", "end", "ein"],
+], ["end", ["ad", "B", "ein", "ton"]], [["lf", "tempo"], ["lp", "grenze"], ["ha", "mix"]], {
+  Fern: { werte: { lp: { grenze: 900 }, ha: { zeit: 9, mix: 0.65 }, lf: { tiefe: 1 }, ad: { faktor: 0.9, versatz: -0.1 } } },
+  Nah: { werte: { lp: { grenze: 2600 }, ha: { zeit: 5, mix: 0.3 }, lf: { tiefe: 1 }, ad: { faktor: 0.9, versatz: -0.1 } } },
+  // nur von außen: B = 0 → ganz unten und still, B = 1 → oben (Höhe 0,44). Der LFO steht (Tiefe 0).
+  "Einmal (von außen)": { werte: { lp: { grenze: 1400 }, ha: { zeit: 8, mix: 0.5 }, lf: { tiefe: 0 }, ad: { faktor: 1.44, versatz: -1 } } },
+});
+
+// Industrie: geschlagenes Metall (Platte), darunter ein tiefer Schlag und ein Stoß Rauschen, verzerrt, in einem großen
+// Raum. Ein Euklid gibt den Rhythmus, „Zufallstakt“ lässt Schläge aus (die Maschine läuft nicht rund), jeder Schlag
+// trifft eine etwas andere Stelle (Zufall in Stufen → Tonhöhe des Metalls).
+const INDUSTRIE = k("Industrie", "Industrie (Silent Hill): geschlagenes Metall, tiefer Schlag, Rauschstoß, verzerrt im großen Raum; Schmiede, Kesselhaus, Ritual", [
+  m("eu", "euklid", { n: 16, k: 5, drehen: 0, tempo: 66, teilung: "8" }), m("zt", "zufallstakt", { p: 0.85 }),
+  m("zf", "zufall", { art: "stufen", zeit: 300, staerke: 0.35, mitte: 0 }),
+  m("mt", "metall", { material: "platte", frequenz: 220, druck: 0, rauheit: 0.8, abklingen: 2.5, wasser: 0, pegel: 0.9 }),
+  m("bd", "bassdrum", { tief: 38, hoch: 120, fall: 0.08, laenge: 0.9 }),
+  m("kh", "kurve", { art: "huelle", mitte: 1, dauer: 0.18, form: 3 }), m("ra", "rauschen", { farbe: "weiss", pegel: 0.8 }),
+  m("bp", "filter", { typ: "bandpass", grenze: 1500, resonanz: 1.5, mod: 0 }), m("vr", "verstaerker", { pegel: 0 }),
+  m("mi", "mischer", { k1: 1, k2: 0.8, k3: 0.8 }), m("vz", "verzerrung", { art: "hart", antrieb: 6, ton: 5000, pegel: 0.5, mix: 0.6 }),
+  m("ha", "hall", { zeit: 5, daempfung: 0.5, vor: 0.03, tiefcut: 60, mix: 0.4 }), m("end", "verstaerker", { pegel: 0.7 }),
+], [
+  ["eu", "Takt", "zt", "Takt"], ["zt", "A", "zf", "Takt"], ["zt", "A", "mt", "Anschlag"], ["zt", "A", "bd", "Auslöser"], ["zt", "A", "kh", "Takt"],
+  ["zf", "aus", "mt", "Tonhöhe"], ["ra", "aus", "bp", "ein"], ["bp", "aus", "vr", "ein"], ["kh", "aus", "vr", "Steuerung"],
+  ["mt", "aus", "mi", "1"], ["bd", "aus", "mi", "2"], ["vr", "aus", "mi", "3"], ["mi", "aus", "vz", "ein"], ["vz", "aus", "ha", "ein"], ["ha", "aus", "end", "ein"],
+], ["end", ["eu", "Takt", "aus", "takt"]], [["eu", "tempo"], ["eu", "k"], ["zt", "p"], ["ha", "mix"]], {
+  Schmiede: { werte: { eu: { n: 16, k: 5, tempo: 66 }, zt: { p: 0.85 }, mt: { material: "platte", frequenz: 220, abklingen: 2.5 }, vz: { antrieb: 6 }, ha: { zeit: 5, mix: 0.4 } } },
+  Kesselhaus: { werte: { eu: { n: 16, k: 3, tempo: 50 }, zt: { p: 0.5 }, mt: { material: "schale", frequenz: 130, abklingen: 5 }, vz: { antrieb: 4 }, ha: { zeit: 8, mix: 0.6 } } },
+  Ritual: { werte: { eu: { n: 8, k: 3, tempo: 40 }, zt: { p: 1 }, mt: { material: "stab", frequenz: 180, abklingen: 6 }, vz: { antrieb: 12 }, ha: { zeit: 6, mix: 0.5 } } },
+});
+
+// Rost und Reibung: Metall, das nicht geschlagen, sondern gerieben wird (Bogen-Druck wandert langsam und reißt unter 0 ab, wie eine Kette,
+// die über eine Kante gezogen wird), dazu ein Quietschen: Rauschen durch einen sehr schmalen Bandpass, dessen Mitte
+// wandert und der nur in Stößen aufgeht (Zufall, glatt, unten bei 0 abgeschnitten). Ein Frequenzschieber um wenige Hz
+// macht alles unharmonisch: Obertöne stehen nicht mehr im ganzzahligen Verhältnis, das Ohr findet keinen Grundton.
+const ROST = k("Rost und Reibung", "Rost und Reibung (Silent Hill): geriebenes Metall, Quietschen in Stößen, leicht verschoben; Rost, Kette, Tor", [
+  m("zr", "zufall", { art: "spaziergang", zeit: 1.5, staerke: 0.6, mitte: 0.3 }), m("md", "mathe", { art: "4", b: 0, faktor: 1, versatz: 0 }),
+  m("zp", "zufall", { art: "spaziergang", zeit: 4, staerke: 0.3, mitte: 0 }),
+  m("mt", "metall", { material: "platte", frequenz: 140, druck: 0.2, rauheit: 0.9, abklingen: 4, wasser: 0, pegel: 0.8 }),
+  m("ra", "rauschen", { farbe: "weiss", pegel: 0.8 }), m("bp", "filter", { typ: "bandpass", grenze: 2500, resonanz: 18, mod: 2 }),
+  m("zq", "zufall", { art: "glatt", zeit: 0.25, staerke: 0.5, mitte: -0.1 }), m("mq", "mathe", { art: "4", b: 0, faktor: 1.5, versatz: 0 }),
+  m("vq", "verstaerker", { pegel: 0 }), m("mi", "mischer", { k1: 1, k2: 0.5 }),
+  m("fs", "freqschieber", { verschiebung: -7, rueck: 0.3, mix: 0.4, stereo: "gegen" }),
+  m("ha", "hall", { zeit: 4, daempfung: 0.5, vor: 0.02, mix: 0.35 }), m("end", "verstaerker", { pegel: 0.8 }),
+], [
+  ["zr", "aus", "md", "A"], ["md", "aus", "mt", "Druck"], ["zp", "aus", "mt", "Tonhöhe"], ["ra", "aus", "bp", "ein"], ["zp", "aus", "bp", "Grenze"],
+  ["zq", "aus", "mq", "A"], ["mq", "aus", "vq", "Steuerung"], ["bp", "aus", "vq", "ein"],
+  ["mt", "aus", "mi", "1"], ["vq", "aus", "mi", "2"], ["mi", "aus", "fs", "ein"], ["fs", "aus", "ha", "ein"], ["ha", "aus", "end", "ein"],
+], ["end"], [["zr", "staerke"], ["mt", "frequenz"], ["fs", "verschiebung"], ["ha", "mix"]], {
+  Rost: { werte: { zr: { zeit: 1.5, staerke: 0.7, mitte: 0.15 }, mt: { material: "platte", frequenz: 140, rauheit: 0.9 }, bp: { grenze: 2500 }, fs: { verschiebung: -7 } } },
+  Kette: { werte: { zr: { zeit: 0.4, staerke: 0.9, mitte: 0.05 }, mt: { material: "stab", frequenz: 320, rauheit: 1 }, bp: { grenze: 3500 }, fs: { verschiebung: 11 } } },
+  Tor: { werte: { zr: { zeit: 3, staerke: 0.6, mitte: 0.1 }, zp: { staerke: 0.5 }, mt: { material: "schale", frequenz: 70, rauheit: 0.7 }, bp: { grenze: 1600 }, fs: { verschiebung: -3 } } },
+});
+
+// Radio: Harrys Taschenradio rauscht, wenn ein Monster nahe ist. Rauschen durch ein Band (Mittelwelle klingt schmal),
+// durch die Kohle (altes Telefon, knistert), in Stößen (Zufall in schnellen Stufen, unten abgeschnitten, mal „Nähe“).
+// Dazu Knacken (Zufallsgeber, dichter, je näher) und ein leiser Pfeifton (ein Sender knapp daneben).
+// „Nähe“: der Knopf B an „m2“, und von außen das Kabel an denselben Eingang (beides addiert).
+const RADIO = k("Radio", "Radio (Silent Hill): Rauschen in Stößen, Knacken, Pfeifen; je näher, desto lauter (Eingang „Nähe“); fern, nah, Monster", [
+  m("ra", "rauschen", { farbe: "weiss", pegel: 1 }), m("bp", "filter", { typ: "bandpass", grenze: 1800, resonanz: 0.7, mod: 0 }),
+  m("ko", "kohle", { antrieb: 4, buckel: 6, band: 3000, knistern: 0.7, nass: 1, trocken: 0 }),
+  m("z1", "zufall", { art: "stufen", zeit: 0.07, staerke: 1, mitte: 0 }), m("m1", "mathe", { art: "4", b: 0, faktor: 1, versatz: 0 }),
+  m("m2", "mathe", { art: "2", b: 0.5, faktor: 1, versatz: 0 }), m("vc", "verstaerker", { pegel: 0.05 }),
+  m("zg", "zufallsgeber", { rate: 40, regel: 0, dauer: 0.002 }), m("kc", "kurve", { art: "huelle", mitte: 0.9, dauer: 0.003, form: 0.5 }),
+  m("hp", "filter", { typ: "highpass", grenze: 3000, resonanz: 0.7, mod: 0 }), m("vk", "verstaerker", { pegel: 0 }),
+  m("os", "oszillator", { frequenz: 2900, form: "sine" }), m("vw", "verstaerker", { pegel: 0.012 }),
+  m("mi", "mischer", { k1: 1, k2: 0.7, k3: 1 }), m("bc", "bitcrusher", { bits: 8, teiler: 3, mix: 0.5 }), m("end", "verstaerker", { pegel: 0.6 }),
+], [
+  ["ra", "aus", "bp", "ein"], ["bp", "aus", "ko", "ein"], ["ko", "aus", "vc", "ein"],
+  ["z1", "aus", "m1", "A"], ["m1", "aus", "m2", "A"], ["m2", "aus", "vc", "Steuerung"], ["m2", "aus", "zg", "Dichte"],
+  ["zg", "Takt", "kc", "Takt"], ["ra", "aus", "hp", "ein"], ["hp", "aus", "vk", "ein"], ["kc", "aus", "vk", "Steuerung"],
+  ["os", "aus", "vw", "ein"], ["vc", "aus", "mi", "1"], ["vk", "aus", "mi", "2"], ["vw", "aus", "mi", "3"], ["mi", "aus", "bc", "ein"], ["bc", "aus", "end", "ein"],
+], ["end", ["m2", "B", "ein", "ton"]], [["m2", "b"], ["z1", "zeit"], ["ko", "knistern"]], {
+  fern: { werte: { m2: { b: 0.25 }, zg: { rate: 15 }, vc: { pegel: 0.04 }, z1: { zeit: 0.09 }, bp: { grenze: 1800 } } },
+  nah: { werte: { m2: { b: 0.9 }, zg: { rate: 90 }, vc: { pegel: 0.08 }, z1: { zeit: 0.06 }, bp: { grenze: 1800 } } },
+  Monster: { werte: { m2: { b: 1.4 }, zg: { rate: 300 }, vc: { pegel: 0.15 }, z1: { zeit: 0.03 }, bp: { grenze: 1400 } } },
+});
+
+// Nebel: ein Dröhnen ganz unten. Zwei Sägezähne einen Halbton auseinander (E und F, 41,2 und 43,65 Hz: sie schweben
+// 2,5-mal je Sekunde gegeneinander), eine Quinte darüber ein Sinus, braunes Rauschen. Ein Tiefpass, der langsam wandert,
+// und ein Endloshall, der alles zu einer Wand macht. Man hört es mehr im Bauch als in den Ohren.
+const NEBEL = k("Nebel", "Nebel (Silent Hill): Dröhnen ganz unten, zwei Töne einen Halbton auseinander, Rauschen, wandernder Tiefpass, Endloshall", [
+  m("o1", "oszillator", { frequenz: 41.2, form: "sawtooth" }), m("o2", "oszillator", { frequenz: 43.65, form: "sawtooth" }),
+  m("o3", "oszillator", { frequenz: 61.7, form: "sine" }), m("rb", "rauschen", { farbe: "braun", pegel: 0.5 }),
+  m("mi", "mischer", { k1: 0.5, k2: 0.4, k3: 0.4, k4: 0.5 }), m("zl", "zufall", { art: "spaziergang", zeit: 8, staerke: 0.6, mitte: 0 }),
+  m("lp", "filter", { typ: "lowpass", grenze: 180, resonanz: 2, mod: 1.5 }),
+  m("eh", "endloshall", { nachhall: 25, groesse: 2.5, daempfung: 0.5, modulation: 0.4, mix: 0.6 }), m("end", "verstaerker", { pegel: 0.7 }),
+], [
+  ["o1", "aus", "mi", "1"], ["o2", "aus", "mi", "2"], ["o3", "aus", "mi", "3"], ["rb", "aus", "mi", "4"], ["mi", "aus", "lp", "ein"],
+  ["zl", "aus", "lp", "Grenze"], ["lp", "aus", "eh", "ein"], ["eh", "aus", "end", "ein"],
+], ["end"], [["lp", "grenze"], ["zl", "staerke"], ["eh", "mix"]], {
+  Nebel: { werte: { o1: { frequenz: 41.2 }, o2: { frequenz: 43.65 }, o3: { frequenz: 61.7 }, lp: { grenze: 180 }, eh: { nachhall: 25, mix: 0.6 } } },
+  Tiefe: { werte: { o1: { frequenz: 30.87 }, o2: { frequenz: 32.7 }, o3: { frequenz: 46.25 }, lp: { grenze: 120 }, eh: { nachhall: 40, mix: 0.7 } } },
+  Unruhe: { werte: { o1: { frequenz: 55 }, o2: { frequenz: 58.27 }, o3: { frequenz: 77.78 }, lp: { grenze: 300 }, zl: { zeit: 2, staerke: 0.9 }, eh: { nachhall: 15, mix: 0.5 } } },
+});
+
 export const KLAENGE = {
   glitzer: GLITZER, glitzerInstrument: GLITZER_INSTRUMENT, schlegel: SCHLEGEL, vogel: VOGEL, frosch: FROSCH, insekt: INSEKT, wasser: WASSER, wind: WIND, feuer: FEUER, donner: DONNER, glocke: GLOCKE,
   blaeser: BLAESER, streicher: STREICHER, tasten: TASTEN, drift: DRIFT, meld: MELD, wavetable: WAVETABLE, trommel: TROMMEL,
+  untertonStimme: UNTERTON_STIMME, metallGestrichen: METALL_GESTRICHEN, glitchKette: GLITCH_KETTE, // Runde 37
+  sirene: SIRENE, industrie: INDUSTRIE, rost: ROST, radio: RADIO, nebel: NEBEL, // Runde 42: Silent Hill
 
   herz: k("Herzschlag", "Herzschlag: „lub-dub“ (Salve aus zwei Schlägen), ein tiefer Sinus, dessen Höhe beim Schlag fällt", [
     m("zg", "zufallsgeber", { rate: 62, regel: 0.95, dauer: 0.1 }), m("sv", "salve", { anzahl: 2, abstand: 0.28, dauer: 0.4 }),

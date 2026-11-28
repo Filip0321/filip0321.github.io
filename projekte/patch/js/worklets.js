@@ -625,6 +625,12 @@ class Linie {
     const a = this.b[(this.i - g) & this.m], b = this.b[(this.i - g - 1) & this.m];
     return (this.letzt = a + (b - a) * r);
   }
+  lesen(d) {
+    // nur lesen, ohne zu schreiben (Runde 39, für das Schmettern der Trompete)
+    const g = Math.floor(d), r = d - g;
+    const a = this.b[(this.i - g) & this.m], b = this.b[(this.i - g - 1) & this.m];
+    return a + (b - a) * r;
+  }
 }
 const begrenze = (x, u, o) => (x < u ? u : x > o ? o : x);
 const wert = (p, i) => (p.length > 1 ? p[i] : p[0]);
@@ -635,6 +641,7 @@ const wert = (p, i) => (p.length > 1 ? p[i] : p[0]);
 //   staerke  größter Druck (bei Druck 1)
 //   luft     Rauschen im Atem
 //   blatt    Härte des Rohrblatts (Klarinette, Saxophon), Länge des Luftstrahls (Flöte)
+const SAX_M = 14, TROMPETE_REST = 0, TROMPETE_M = 10, LIPPE_RUHE = 0.3, LIPPE_K = 3, SCHMETTERN = 20;
 class Blasrohr extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
@@ -649,6 +656,7 @@ class Blasrohr extends AudioWorkletProcessor {
   constructor(o) {
     super();
     this.art = o?.processorOptions?.art ?? "klarinette";
+    this.test = o?.processorOptions ?? {}; // nur für Messungen (werkzeuge): Werte von außen überschreiben
     this.port.onmessage = (e) => e.data.art && (this.art = e.data.art);
     this.l0 = new Linie();
     this.l1 = new Linie();
@@ -656,6 +664,7 @@ class Blasrohr extends AudioWorkletProcessor {
     this.z2 = 0;
     this.dcx = 0;
     this.dcy = 0;
+    this.lx1 = this.lx2 = this.ly1 = this.ly2 = 0; // Lippenfilter (Trompete)
   }
   process(_, [aus], p) {
     const k = aus[0], n = k.length, sr = sampleRate;
@@ -683,9 +692,15 @@ class Blasrohr extends AudioWorkletProcessor {
         // STK setzt das Blatt bei 0,2 der Länge. Gemessen (Runde 24) sprang der Ton so oft auf die Oktave oder
         // Duodezime (überblasen); stabil auf dem Grundton blieb er mit dem Blatt bei 0,4 und etwas mehr Verlust
         // im Rohr (ein zusätzlicher Tiefpass dämpft die oberen Moden, die sonst „gewinnen“).
-        const d = sr / f - 3, pos = 0.35 + 0.1 * blatt;
+        // Runde 39: Der Verlust-Tiefpass im Rohr hing an der Abtastrate (fest ~9 kHz). Bei tiefen Tönen dämpfte er
+        // die oberen Moden kaum, und 5 von 33 Tönen zwischen Des3 und A5 sprangen auf den sechsten Oberton (ein
+        // Quietschen, gemessen 882 statt 147 Hz). Jetzt liegt seine Grenze bei SAX_M · f: Alle Töne sehen dieselbe
+        // relative Dämpfung, und alle 33 bleiben auf dem Grundton. Seine Laufzeit (Phasenverzögerung bei f) wird von
+        // der Rohrlänge abgezogen, sonst wäre alles 13 Cent zu tief. Die Klangfarbe holt der gemessene Korpus zurück.
+        const om = (2 * Math.PI * f) / sr, cM = Math.exp((-2 * Math.PI * (this.test.saxM ?? SAX_M) * f) / sr);
+        const d = sr / f - 2.4 - Math.atan2(cM * Math.sin(om), 1 - cM * Math.cos(om)) / om, pos = 0.35 + 0.1 * blatt;
         const rohr = this.l0.letzt;
-        this.z2 = 0.7 * rohr + 0.3 * this.z2;
+        this.z2 = (1 - cM) * rohr + cM * this.z2;
         const gefiltert = 0.5 * (this.z2 + this.z);
         this.z = this.z2;
         const temp = -0.95 * gefiltert;
@@ -695,6 +710,37 @@ class Blasrohr extends AudioWorkletProcessor {
         this.l1.tick(temp, Math.max(1, pos * d));
         this.l0.tick(atem - unterschied * blattK - temp, Math.max(1, (1 - pos) * d));
         y *= 0.3;
+      } else if (this.art === "trompete") {
+        // Runde 39: Blech (STK „Brass“, Perry Cook). Die Lippen sind ein Ventil wie das Rohrblatt, aber eines, das
+        // selbst schwingt: ein Masse-Feder-System, hier ein Resonanzfilter (Biquad, Bandbreite 20 % der Lippenfrequenz) bei der
+        // Lippenfrequenz. Der Druckunterschied Mund − Rohr lenkt die Lippen aus (das Filter), die Öffnung ist die
+        // Auslenkung zum Quadrat (bis 1). Durch die Öffnung mischen sich Munddruck und Rohrdruck. Das Rohr ist zwei
+        // Perioden lang; seine Moden liegen bei f/2, f, 3f/2 …, und die Lippenspannung („Blatt“) wählt, welcher
+        // anspringt. Genau so spielt ein Trompeter verschiedene Naturtöne auf demselben Rohr: nur mit den Lippen.
+        const lipF = f * 2 ** ((blatt - 0.5) * 0.5), r = Math.exp((-Math.PI * 0.2 * lipF) / sr), w = (2 * Math.PI * lipF) / sr;
+        const a1 = -2 * r * Math.cos(w), a2 = r * r, b0 = 0.5 - 0.5 * r * r;
+        // Verlust im Rohr, mit der Tonhöhe mitwandernd wie beim Saxophon (sonst sprang es oben auf die Oktave)
+        const cT = Math.exp((-2 * Math.PI * (this.test.trM ?? TROMPETE_M) * f) / sr);
+        this.z = (1 - cT) * this.l0.letzt + cT * this.z;
+        const mund = 0.3 * atem, rohr = 0.85 * this.z;
+        let lippe = b0 * (mund - rohr) - b0 * this.lx2 - a1 * this.ly1 - a2 * this.ly2;
+        this.lx2 = this.lx1;
+        this.lx1 = mund - rohr;
+        this.ly2 = this.ly1;
+        this.ly1 = lippe;
+        lippe = begrenze(LIPPE_RUHE - LIPPE_K * lippe, 0, 1);
+        const neu = lippe * mund + (1 - lippe) * rohr;
+        const omT = (2 * Math.PI * f) / sr;
+        // Die Lippen ziehen den Ton von der Rohrresonanz weg (gemessen: + 10 Cent bei 185 Hz bis − 29 Cent bei 1 kHz,
+        // fast gerade über log f). Das Rohr wird um genau so viel kürzer oder länger gemacht.
+        const ziehen = 2 ** ((8 - 26 * Math.log2(f / 440)) / 1200);
+        this.l0.tick(this.dc(neu), Math.max(2, (sr / f) * ziehen + TROMPETE_REST - Math.atan2(cT * Math.sin(omT), 1 - cT * Math.cos(omT)) / omT));
+        // Schmettern: Im Rohr einer Trompete läuft eine laute Welle schneller als eine leise (die Schallgeschwindigkeit
+        // steigt mit dem Druck). Ihre Flanken werden steiler, bei ff fast zur Stoßwelle; daher klingt Blech laut nicht
+        // nur lauter, sondern heller und „blechern“. Hier: jedes Sample früher oder später gelesen, je nach Druck
+        // (Laufzeit 40 − β·y Samples). Leise ändert das kaum etwas, laut kommen viele Obertöne dazu.
+        this.l1.tick(this.z, 1);
+        y = this.l1.lesen(Math.max(1, 40 - (this.test.beta ?? SCHMETTERN) * this.z));
       } else if (this.art === "floete") {
         // Flöte: kein Blatt, sondern ein Luftstrahl, der über eine Kante bläst und hin und her kippt (mal ins Rohr,
         // mal daneben). Der Strahl braucht Zeit bis zur Kante: eine zweite, kurze Leitung (ein Drittel des Rohrs).
@@ -740,6 +786,7 @@ registerProcessor("blasrohr", Blasrohr);
 //   staerke  größte Geschwindigkeit
 //   blatt    Bogendruck: wenig = luftig, flötend (Flageolett-artig); viel = rau, kratzig
 //   luft     wo der Bogen streicht: nah am Steg (0) = hell, „sul ponticello“; weiter weg (1) = weich, „sul tasto“
+const GEIGE_FC = 6000, GEIGE_REST = 1.78;
 class Bogen extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
@@ -756,13 +803,28 @@ class Bogen extends AudioWorkletProcessor {
     this.hals = new Linie();
     this.steg = new Linie();
     this.z = 0;
+    this.wandern = Math.random(); // Phase für das Wandern des Bogens (Runde 39)
   }
   process(_, [aus], p) {
     const k = aus[0], n = k.length, sr = sampleRate;
-    const pol = 0.75 - (0.2 * 22050) / sr;
+    // Runde 39: Verlust am Steg als Ein-Pol-Tiefpass mit fester Grenzfrequenz, pol = e^(−2π·fc/sr) (gleich bei jeder
+    // Abtastrate). Vorher lag fc bei gut 3 kHz; im Vergleich mit der Iowa-Geige (A4 bis H4, schalltot) fielen die
+    // Obertöne ab dem zwölften damit 10 bis 20 dB zu schnell ab: Die Geige klang dumpf und „synthetisch“.
+    const pol = Math.exp((-2 * Math.PI * GEIGE_FC) / sr);
     for (let i = 0; i < n; i++) {
       const f = begrenze(wert(p.frequenz, i) * 2 ** wert(p.tonhoehe, i), 20, 2000);
-      const basis = sr / f - 4, beta = 0.06 + 0.2 * wert(p.luft, i);
+      // Runde 38: Länge so, dass die ganze Schleife genau eine Periode dauert. Gemessen war die Geige vorher bis zu
+      // 24 Cent zu hoch, umso mehr, je höher der Ton: das Tiefpass-Glied am Steg verzögert hohe Frequenzen weniger
+      // als tiefe (Phasenverzögerung τ(ω) = atan(p·sin ω / (1 − p·cos ω)) / ω), die feste „− 4“ passte nur unten.
+      // Jetzt: Periode − τ(ω) − 2 (je ein Sample Verzögerung durch das Lesen von .letzt an Steg und Sattel), dazu
+      // + 0,22 Samples, gemessen über alle Töne von 65 bis 1600 Hz gleich (der Rest kommt aus der Reibung am Bogen).
+      const om = (2 * Math.PI * f) / sr;
+      const basis = sr / f - GEIGE_REST - Math.atan2(pol * Math.sin(om), 1 - pol * Math.cos(om)) / om;
+      // Runde 39: Die Bogenstelle wandert ein wenig (± 8 %, etwa 0,5 Hz), wie bei jedem echten Strich. Steht sie starr
+      // bei β, fehlt jeder 1/β-te Oberton ganz (bei Luft 0,3 der siebte bis achte: gemessen −50 dB statt −20 dB wie
+      // in der Aufnahme). Wandernd füllt sich das Loch, die Tonhöhe bleibt, weil sich nur die Teilung ändert.
+      this.wandern += 0.5 / sr;
+      const beta = (0.06 + 0.2 * wert(p.luft, i)) * (1 + 0.06 * Math.sin(2 * Math.PI * this.wandern) + 0.03 * Math.sin(2 * Math.PI * 2.37 * this.wandern));
       // Bogengeschwindigkeit: in STK 0,03 + 0,2 · Stärke. Gemessen (Runde 24) fiel die Saite damit oft in die
       // „doppelte Rutschbewegung“ (zwei Rutscher je Periode: eine Oktave zu hoch). Das Schelleng-Diagramm sagt:
       // für jede Geschwindigkeit gibt es ein Fenster für den Bogendruck. Langsamer ziehen hält sie im Fenster.
@@ -830,6 +892,38 @@ class Wavetable extends AudioWorkletProcessor {
   }
 }
 registerProcessor("wavetable", Wavetable);
+
+// ---------- Runde 39: Glide ----------
+// Vorher war Glide ein Biquad-Tiefpass mit sehr tiefer Grenzfrequenz (3 Hz bei 0,05 s). Gemessen: Chrome rechnet den
+// Biquad so ungenau, dass er bei so tiefen Grenzen nicht mehr bei 1 landet. Ein Sprung auf 0,75 Oktaven endete bei
+// 0,05 s auf 0,89 (gut 1,7 Halbtöne zu hoch), bei 0,2 s auf 1,54. Alle Streicher und Bläser spielten deshalb falsche,
+// je nach Ton verschiedene Höhen. Hier dasselbe als einfacher Ein-Pol-Filter in doppelter Genauigkeit (JavaScript
+// rechnet immer mit 64 Bit): y ← y + (x − y)·(1 − e^(−1/(τ·sr))). Nach τ ist 63 % des Wegs geschafft, nach 3τ 95 %,
+// und das Ziel wird exakt erreicht, weil der Gleichanteil 1 ist und nichts in 32 Bit gerundet wird.
+class Glide extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: "zeit", defaultValue: 0.06, minValue: 0.0005, maxValue: 5, automationRate: "k-rate" }];
+  }
+  constructor() {
+    super();
+    this.y = 0;
+    this.erst = true;
+  }
+  process([ein], [aus], p) {
+    const x = ein[0], k = aus[0], n = k.length;
+    const a = 1 - Math.exp(-1 / (p.zeit[0] * sampleRate));
+    for (let i = 0; i < n; i++) {
+      const ziel = x ? x[i] : 0;
+      if (this.erst) ((this.y = ziel), (this.erst = false)); // beim Start nicht von 0 hochgleiten
+      this.y += (ziel - this.y) * a;
+      k[i] = this.y;
+    }
+    for (let c = 1; c < aus.length; c++) aus[c].set(k);
+    return true;
+  }
+}
+registerProcessor("glide", Glide);
+
 
 // ---------- Runde 31: Strecken (Timestretch, granular) ----------
 // Tempo und Tonhöhe getrennt: die Datei wird in kurze, überlappende Körner geschnitten (z. B. 80 ms, mit einem
