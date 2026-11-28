@@ -75,6 +75,7 @@ export const HILFE = {
   abc: "Noten als Text (ABC-Notation): C D E … ab dem mittleren C, c d e eine Oktave höher; Zahl = Länge (2 doppelt, /2 halb); z Pause; [CEG] Akkord; (3 Triole; > punktiert; ^ _ = Vorzeichen; |: :| Wiederholung; L: Grundlänge, K: Tonart. Läuft im Kreis, im globalen Tempo.",
   vinyl: "Wie eine Schallplatte: Abtastung (die runde Nadel folgt der Rille nicht ganz: warme, gerade Obertöne), Wärme (Tiefpass), Leiern (Tonhöhe schwankt einmal je Umdrehung, 0,56 Hz), Knistern und Dichte (Klicks je Sekunde).",
   limiter: "Ein harter Kompressor (20 : 1, 1 ms): nichts kommt über die Decke. Gain macht davor lauter.",
+  eq8: "EQ 8 wie Ableton: acht Bänder (Tief- und Hochschnitt 12/48, Kuhschwanz, Glocke, Kerbe). Punkte in der Kurve ziehen: waagrecht Frequenz, senkrecht Verstärkung; ⌥-Ziehen oder Rad: Güte; Doppelklick: Band an/aus. Dahinter das Spektrum.",
   eq: "Equalizer mit vier Bändern: Tief und Hoch heben oder senken alles darunter bzw. darüber (Shelf), zwei Glocken ein Band um ihre Frequenz (Güte: wie schmal).",
   transponieren: "Reicht Noten weiter, um Halbtöne verschoben, Anschlag mal Faktor. Mit 0 Halbtönen ein Verteiler: ein Notenstrom an viele Eingänge.",
   strecken: "Spielt eine Tondatei mit eigenem Tempo und eigener Tonhöhe (Timestretch, granular: kurze überlappende Körner). „Tempo folgen“: die Datei hat das Tempo „Original“ und läuft im globalen Tempo, ohne dass sich die Tonhöhe ändert. Korn: länger = glatter für Flächen, kürzer = genauer für Schläge. Noten starten sie, um Halbtöne vom Grundton verschoben.",

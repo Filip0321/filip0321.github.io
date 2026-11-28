@@ -1036,3 +1036,24 @@ canvas.malbar {
   border: 1px solid currentColor;
   background: #000;
 }
+
+/* EQ 8: Bandwahl unter der Kurve (nur das gewählte Band zeigt seine Knöpfe) */
+.eq8-baender {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin-top: 0.3rem;
+}
+.eq8-band {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.1rem 0;
+  border: 1px solid currentColor;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.eq8-band.an {
+  background: var(--text);
+  color: var(--bg);
+}
