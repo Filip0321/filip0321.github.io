@@ -352,7 +352,7 @@ const phasenschleifen = {
       ],
       wahl: [
         { name: "grundton", text: "Grundton", optionen: GRUNDTOENE, wert: "5", setze: (v) => (w.grundton = Number(v)) },
-        { name: "akkord", text: "Töne", optionen: [["moll9", "Moll mit None"], ["dur7", "Dur-Sept"], ["pentatonik", "Pentatonik"], ["quarten", "Quarten"], ["cluster", "Cluster"], ["lydisch", "Lydisch"]], wert: "moll9", setze: (v) => (w.akkord = v) },
+        { name: "akkord", text: "Töne", optionen: [["moll9", "Moll 9 (mit None)"], ["dur7", "Dur-Sept"], ["pentatonik", "Pentatonik"], ["quarten", "Quarten"], ["cluster", "Cluster"], ["lydisch", "Lydisch"]], wert: "moll9", setze: (v) => (w.akkord = v) },
       ],
       // Bild: jede Schleife ein Ring, der Punkt läuft im Kreis; wenn er oben ankommt, klingt ihr Ton
       extra: (el) => {
