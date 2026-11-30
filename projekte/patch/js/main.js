@@ -23,6 +23,7 @@ import { KLAENGE, PRESET_SUCHE } from "./klaenge.js";
 import { auffrischen } from "./auffrischen.js";
 import { leser } from "./bausteine.js";
 import { moduliere } from "./fenster.js";
+import * as fremd from "./fremd.js";
 
 const hole = (id) => document.getElementById(id);
 const wand = hole("wand");
@@ -552,13 +553,16 @@ const rueckgaengig = erstelleRueckgaengig({ alsDaten, lade, module, kabel, neues
 }
 
 // ---------- Speichern, Laden, Vorlagen ----------
+// Was der zuletzt geladene Patch enthielt und diese Seite nicht kennt (fremd.js): beim Speichern wieder dabei
+let gemerkt = null;
+
 function alsDaten() {
-  return {
+  return fremd.zurueck({
     module: [...module.values()].map((m) => ({ id: m.id, typ: m.typ, x: Math.round(m.x), y: Math.round(m.y), werte: m.werte, ...(m.extraEl?.schritteLesen && { schritte: m.extraEl.schritteLesen() }) })),
     kabel: kabel.alle().map((k) => [k.von.modul.id, k.von.name, k.nach.modul.id, k.nach.name]),
     gruppen: gruppen.alsDaten(),
     tempo,
-  };
+  }, gemerkt);
 }
 
 function lade(daten) {
@@ -567,10 +571,13 @@ function lade(daten) {
   daten = frisch.daten;
   if (frisch.anzahl) melde(`${frisch.anzahl} Klang-${frisch.anzahl === 1 ? "Gruppe" : "Gruppen"} auf den neuesten Stand gebracht.`);
   leere();
+  gemerkt = fremd.merke(daten, (typ) => Boolean(TYPEN[typ]));
+  gemerkt.keineGruppen = !daten.gruppen;
   // gemeinsames Tempo: gespeichert, sonst das des ersten Moduls mit BPM-Knopf (ältere Patches und Vorlagen)
   const t = daten.tempo ?? daten.module.find((m) => m.werte?.tempo > 30)?.werte.tempo;
   if (t) setzeTempo(t, { alle: false });
   for (const m of daten.module) neuesModul(m);
+  fremd.tempoNachLaden(gemerkt, tempo);
   naechsteId = Math.max(1, ...[...module.keys()].map((id) => Number(id.replace(/\D/g, "")) + 1 || 1));
   // Kabel erst, wenn alle Fenster stehen (die Knöpfe werden im nächsten Bild gebaut)
   requestAnimationFrame(() => {
@@ -579,7 +586,9 @@ function lade(daten) {
       if (!von || !nach) continue;
       try {
         kabel.verbinde({ modul: von, name: an }, { modul: nach, name: bn });
-      } catch {}
+      } catch {
+        fremd.nichtGesteckt(gemerkt, [a, an, b, bn]);       // Buchse unbekannt: beim Speichern wieder dabei
+      }
     }
     gruppen.lade(daten.gruppen);
     merkeBald();
