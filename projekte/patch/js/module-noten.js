@@ -227,6 +227,12 @@ const tastatur = {
 // Anschlag) und fällt mit Decay auf Grenze · 2^(Hk · Sustain). Hell beim Anschlag, dann weicher: wie fast jedes
 // echte Instrument (eine angeschlagene Saite verliert die Obertöne zuerst).
 const MAX_STIMMEN = 8;
+// MacApps, Auftrag O-3 (Vorlage „Synth“), alles abschaltbar und ohne Wert wie vorher (gleich wie StimmenM im Klangkern):
+//   okt2          Oszillator 2 um ganze Oktaven versetzt
+//   unison        je Oszillator 1 … 4 Stimmen über ±Spreizung/2 Cent, Summe durch √n
+//   fa fd fs fr   eigene Filter-Hüllkurve (fa < 0: wie die Lautstärke)
+//   lfoTempo, lfoTon (Cent), lfoFilter (Oktaven)   ein Sinus-LFO auf Tonhöhe und Grenze aller Stimmen
+const MAX_UNISON = 4;
 const stimmen = {
   titel: "Stimmen",
   gruppe: "Noten",
@@ -235,42 +241,66 @@ const stimmen = {
     const tonhoeheEin = verstaerker(ctx, 1200); // Kabel 1,0 → eine Oktave (Cent), an alle Oszillatoren
     const grenzeEin = verstaerker(ctx, 1200); // Kabel 1,0 → Grenze eine Oktave höher, an alle Filter
     const modell = konstante(ctx, 0); // die Hüllkurve der zuletzt angeschlagenen Stimme (0 … 1): Anzeige und Ausgang
-    const w = { a: 0.01, d: 0.4, s: 0.6, r: 0.5, breite: 12, grenze: 1800, reso: 1, fhk: 2, anschlagFilter: 0.5, anzahl: 6, oktave: 0, glide: 0, form: "sawtooth", form2: "sawtooth", mix: 0.5 };
+    const w = { a: 0.01, d: 0.4, s: 0.6, r: 0.5, breite: 12, grenze: 1800, reso: 1, fhk: 2, anschlagFilter: 0.5, anzahl: 6, oktave: 0, glide: 0, form: "sawtooth", form2: "sawtooth", mix: 0.5,
+      okt2: 0, unison: 1, spreizung: 15, fa: -1, fd: 0.4, fs: 0.6, fr: 0.5, lfoTempo: 5, lfoTon: 0, lfoFilter: 0 };
+    // der LFO (O-3): ein Sinus für alle Stimmen; Tiefe in Cent an die Oszillatoren, in Oktaven (· 1200) an die Filter
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = w.lfoTempo;
+    const lfoTon = verstaerker(ctx, 0), lfoFilter = verstaerker(ctx, 0);
+    lfo.connect(lfoTon);
+    lfo.connect(lfoFilter);
+    lfo.start();
     const anzeige = huellkurvenBild(ctx, bild, w, modell);
 
     const liste = Array.from({ length: MAX_STIMMEN }, () => {
-      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+      // je Oszillator MAX_UNISON Oszillatoren mit eigener Lautstärke (O-3: Unison); ohne Unison klingt nur der erste
+      const gruppe = (m) => Array.from({ length: MAX_UNISON }, () => {
+        const o = ctx.createOscillator(), g = verstaerker(ctx, 0);
+        o.connect(g).connect(m);
+        tonhoeheEin.connect(o.detune);
+        lfoTon.connect(o.detune);
+        o.start();
+        return { o, g };
+      });
       const m1 = verstaerker(ctx, 0.5), m2 = verstaerker(ctx, 0.5);
       const f = filter(ctx, "lowpass", w.grenze, w.reso);
       const vca = verstaerker(ctx, 0);
-      o1.connect(m1).connect(f);
-      o2.connect(m2).connect(f);
+      const u1 = gruppe(m1), u2 = gruppe(m2);
+      m1.connect(f);
+      m2.connect(f);
       f.connect(vca).connect(summe);
-      tonhoeheEin.connect(o1.detune);
-      tonhoeheEin.connect(o2.detune);
       grenzeEin.connect(f.detune);
-      o1.start();
-      o2.start();
-      return { o1, o2, m1, m2, f, vca, ton: null, start: -1, frei: 0, gehalten: false };
+      lfoFilter.connect(f.detune);
+      return { o1: u1[0].o, o2: u2[0].o, u1, u2, m1, m2, f, vca, ton: null, start: -1, frei: 0, gehalten: false };
     });
     const setzeAlle = () => {
+      const n = Math.round(w.unison);
       for (const v of liste) {
-        v.o1.type = w.form;
-        v.o2.type = w.form2;
-        v.o1.detune.value = -w.breite / 2;
-        v.o2.detune.value = w.breite / 2;
+        for (const [u, form, versatz] of [[v.u1, w.form, -w.breite / 2], [v.u2, w.form2, w.breite / 2]]) {
+          u.forEach((x, k) => {
+            const lage = n === 1 ? 0 : (k / (n - 1)) * 2 - 1;
+            x.o.type = form;
+            x.o.detune.value = versatz + (lage * w.spreizung) / 2;
+            x.g.gain.value = k < n ? 1 / Math.sqrt(n) : 0;
+          });
+        }
         v.m1.gain.value = 1 - w.mix;
         v.m2.gain.value = w.mix;
         v.f.Q.value = w.reso;
       }
+      lfo.frequency.value = w.lfoTempo;
+      lfoTon.gain.value = w.lfoTon;
+      lfoFilter.gain.value = 1200 * w.lfoFilter;
     };
 
+    setzeAlle(); // O-3: die Unison-Lautstärken (sonst stumm, bis ein Regler sich bewegt)
     const τ = (x) => Math.max(0.001, x / 3);
     function loslassen(v, t) {
       v.vca.gain.cancelScheduledValues(t);
       v.vca.gain.setTargetAtTime(0, t, τ(w.r));
       v.f.frequency.cancelScheduledValues(t);
-      v.f.frequency.setTargetAtTime(w.grenze, t, τ(w.r));
+      v.f.frequency.setTargetAtTime(w.grenze, t, τ(w.fa >= 0 ? w.fr : w.r));
       v.frei = t + w.r * 1.5;
       v.gehalten = false;
     }
@@ -280,10 +310,12 @@ const stimmen = {
       // dieselbe Note klingt noch: diese Stimme; sonst eine freie; sonst die älteste
       const v = aktiv.find((x) => x.ton === ton && x.frei > t) ?? aktiv.find((x) => x.frei <= t) ?? aktiv.reduce((a, b) => (a.start <= b.start ? a : b));
       const hz = frequenz(ton + 12 * w.oktave);
-      for (const o of [v.o1, v.o2]) {
-        o.frequency.cancelScheduledValues(t);
-        if (w.glide > 0 && v.start >= 0) o.frequency.setTargetAtTime(hz, t, w.glide / 3);
-        else o.frequency.setValueAtTime(hz, t);
+      for (const [u, faktor] of [[v.u1, 1], [v.u2, 2 ** Math.round(w.okt2)]]) {
+        for (const { o } of u) {
+          o.frequency.cancelScheduledValues(t);
+          if (w.glide > 0 && v.start >= 0) o.frequency.setTargetAtTime(hz * faktor, t, w.glide / 3);
+          else o.frequency.setValueAtTime(hz * faktor, t);
+        }
       }
       const spitze = 0.15 + 0.85 * vel; // Anschlag → Lautstärke
       const g = v.vca.gain;
@@ -293,8 +325,10 @@ const stimmen = {
       const oktaven = w.fhk * (1 - w.anschlagFilter + w.anschlagFilter * vel);
       const fp = v.f.frequency;
       fp.cancelScheduledValues(t);
-      fp.setTargetAtTime(Math.min(20000, w.grenze * 2 ** oktaven), t, τ(w.a));
-      fp.setTargetAtTime(Math.min(20000, w.grenze * 2 ** (oktaven * w.s)), t + w.a, τ(w.d));
+      // O-3: eigene Filter-Hüllkurve, wenn fa ≥ 0
+      const [fa, fd, fs] = w.fa >= 0 ? [w.fa, w.fd, w.fs] : [w.a, w.d, w.s];
+      fp.setTargetAtTime(Math.min(20000, w.grenze * 2 ** oktaven), t, τ(fa));
+      fp.setTargetAtTime(Math.min(20000, w.grenze * 2 ** (oktaven * fs)), t + fa, τ(fd));
       // das Modell (Anzeige und Ausgang „Hüllkurve“) läuft genauso, nur ohne Anschlag (0 … 1)
       modell.offset.cancelScheduledValues(t);
       modell.offset.setTargetAtTime(1, t, τ(w.a));
@@ -344,6 +378,17 @@ const stimmen = {
         { name: "glide", text: "Glide", min: 0, max: 1, wert: 0, einheit: "s", setze: (v) => (w.glide = v) },
         { name: "oktave", text: "Oktave", min: -3, max: 3, wert: 0, schritt: 1, setze: (v) => (w.oktave = v) },
         { name: "pegel", text: "Pegel", min: 0, max: 1, wert: 0.25, setze: (v) => summe.gain.setTargetAtTime(v, ctx.currentTime, 0.02) },
+        // O-3
+        { name: "okt2", text: "Okt Osz 2", min: -2, max: 2, wert: 0, schritt: 1, setze: (v) => (w.okt2 = v) },
+        { name: "unison", text: "Unison", min: 1, max: MAX_UNISON, wert: 1, schritt: 1, setze: (v) => { w.unison = v; setzeAlle(); } },
+        { name: "spreizung", text: "Spreizung", min: 0, max: 60, wert: 15, einheit: "Cent", setze: (v) => { w.spreizung = v; setzeAlle(); } },
+        { name: "fa", text: "F-Attack", min: -1, max: 4, wert: -1, einheit: "s", setze: (v) => (w.fa = v) },
+        { name: "fd", text: "F-Decay", ...log(0.01, 6), wert: 0.4, einheit: "s", setze: (v) => (w.fd = v) },
+        { name: "fs", text: "F-Sustain", min: 0, max: 1, wert: 0.6, setze: (v) => (w.fs = v) },
+        { name: "fr", text: "F-Release", ...log(0.01, 8), wert: 0.5, einheit: "s", setze: (v) => (w.fr = v) },
+        { name: "lfoTempo", text: "LFO", ...log(0.05, 20), wert: 5, einheit: "Hz", setze: (v) => { w.lfoTempo = v; setzeAlle(); } },
+        { name: "lfoTon", text: "LFO → Ton", min: 0, max: 100, wert: 0, einheit: "Cent", setze: (v) => { w.lfoTon = v; setzeAlle(); } },
+        { name: "lfoFilter", text: "LFO → Filter", min: 0, max: 3, wert: 0, einheit: "Okt", setze: (v) => { w.lfoFilter = v; setzeAlle(); } },
       ],
       wahl: [
         { name: "form", text: "Osz 1", optionen: [["sawtooth", "Sägezahn"], ["square", "Rechteck"], ["triangle", "Dreieck"], ["sine", "Sinus"]], wert: "sawtooth", setze: (v) => { w.form = v; setzeAlle(); } },
@@ -352,10 +397,8 @@ const stimmen = {
       klasse: "breit",
       extra: anzeige.extra,
       weg: () => {
-        for (const v of liste) {
-          v.o1.stop();
-          v.o2.stop();
-        }
+        for (const v of liste) for (const { o } of [...v.u1, ...v.u2]) o.stop();
+        lfo.stop();
         modell.stop();
         anzeige.weg();
       },

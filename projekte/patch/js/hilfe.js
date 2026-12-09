@@ -46,6 +46,7 @@ export const HILFE = {
   tastatur: "Spielen mit der Computertastatur (A S D F … weiße Tasten, W E T Z U schwarze; Y/X Oktave, C/V Anschlag), mit der Maus oder einem MIDI-Keyboard. Noten → Stimmen.",
   pianoroll: "Noten zeichnen: ziehen setzt eine Note und ihre Länge, Mausrad stellt den Anschlag. Mehrere gleichzeitig. Noten → Stimmen.",
   akkorde: "Akkordfolge in einer Tonart (Stufen I bis VII). Ein Takt ist ein Schlag; alle „Schläge“ der nächste Akkord. Noten → Stimmen, Bass → zweite Stimmen, Arpeggio (mit schnellerem Arp-Takt) → dritte. Am Noten-Eingang: eine Taste, ein Akkord.",
+  supersaw: "Sieben verstimmte Sägezähne wie im Roland JP-8000: Verstimmung, Mischung (Mitte gegen Seiten), Breite im Stereobild, weniger Stimmen nach Wahl. Der Klang von Trance und Hardstyle.",
   stimmen: "Mehrstimmiger Synthesizer: bis zu 8 Noten gleichzeitig, je zwei Oszillatoren, Filter mit eigener Hüllkurve. Noten von Tastatur, Pianoroll, Akkorde.",
   notenZuTon: "Aus Noten eine Tonhöhe und einen Takt, für die einstimmigen Module (Oszillator, Saite, Hüllkurve). Brücke zwischen Noten-Modulen (Tastatur, Pianoroll, Akkorde) und Ton-Modulen. Tonhöhe an den Oszillator, Takt oder Gate an die Hüllkurve, Anschlag an einen Verstärker.",
   mathe: "Zwei Signale verrechnen (+ − × min max …), dann mal Faktor plus Versatz. Zum Beispiel LFO (−1 … 1) → 0 … 1: Faktor 0,5, Versatz 0,5.",

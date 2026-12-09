@@ -124,4 +124,32 @@ const wavetable = {
 };
 
 blasrohr.versteckt = true; // Runde 25: vorerst aus der Auswahl (klingt noch nicht); alte Patches laden weiter
-export const PHYSIK_MODULE = { blasrohr, bogen, wavetable };
+// Supersaw (MacApps, Auftrag O-3): sieben verstimmte Sägezähne wie im Roland JP-8000, Rechnung im Worklet „supersaw“
+// (worklets.js), gleich wie SupersawM im Klangkern der Apps.
+const supersaw = {
+  titel: "Supersaw",
+  gruppe: "Klang",
+  baue(ctx) {
+    const knoten = new AudioWorkletNode(ctx, "supersaw", { numberOfInputs: 0, outputChannelCount: [2] });
+    const p = (n) => knoten.parameters.get(n);
+    const tonhoehe = verstaerker(ctx, 1), aus = verstaerker(ctx, 0.5);
+    tonhoehe.connect(p("tonhoehe"));
+    knoten.connect(aus);
+    const setze = (n) => (v) => p(n).setTargetAtTime(v, ctx.currentTime, 0.01);
+    return {
+      ein: { "Tonhöhe": { art: "ton", ziel: tonhoehe } },
+      aus: { aus: { art: "ton", knoten: aus } },
+      regler: [
+        { name: "frequenz", text: "Frequenz", ...log(20, 4000), wert: 220, einheit: "Hz", setze: setze("frequenz") },
+        { name: "stimmen", text: "Stimmen", min: 1, max: 7, wert: 7, schritt: 1, setze: (v) => p("stimmen").setValueAtTime(Math.round(v), ctx.currentTime) },
+        { name: "verstimmung", text: "Verstimmung", min: 0, max: 1, wert: 0.4, setze: setze("verstimmung") },
+        { name: "mischung", text: "Mischung", min: 0, max: 1, wert: 0.6, setze: setze("mischung") },
+        { name: "breite", text: "Breite", min: 0, max: 1, wert: 0.6, setze: setze("breite") },
+        { name: "pegel", text: "Pegel", min: 0, max: 1, wert: 0.5, setze: (v) => aus.gain.setTargetAtTime(v, ctx.currentTime, 0.02) },
+      ],
+      weg: () => knoten.disconnect(),
+    };
+  },
+};
+
+export const PHYSIK_MODULE = { blasrohr, bogen, wavetable, supersaw };

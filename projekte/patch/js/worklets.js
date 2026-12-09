@@ -893,6 +893,86 @@ class Wavetable extends AudioWorkletProcessor {
 }
 registerProcessor("wavetable", Wavetable);
 
+// ---------- Supersaw (MacApps, Auftrag O-3) ----------
+// Der Supersaw des Roland JP-8000 (1996), wie ihn Adam Szabo vermessen hat („How to Emulate the Super Saw“, 2010):
+//   • sieben Sägezähne, die Verstimmungen fest im Verhältnis VERSATZ (die äußeren ±11 % bei voller Verstimmung);
+//   • „Mischung“ regelt Mitte gegen Seiten mit den gemessenen Kurven: Mitte 1 − 0,554·m, Seiten −0,738·m² + 1,284·m + 0,044;
+//   • ein Hochpass auf der Grundfrequenz nimmt, was unter dem Ton schwebt (Aliasing und das tiefe Wummern der Schwebung);
+//   • freie Phasen (sonst starten alle gleich und „wischen“).
+// Weniger Stimmen: die Mitte und Paare nach außen. Breite: die Seiten verteilt im Stereobild (im Klangkern ist ein Kabel
+// einkanalig; dort klingt die Mitte von links und rechts). Derselbe Rechenweg wie SupersawM in Klangkern/src/module8.cpp.
+const SUPERSAW_VERSATZ = [-0.11002313, -0.06288439, -0.01952356, 0, 0.01991221, 0.06216538, 0.10745242];
+const SUPERSAW_FOLGE = [3, 2, 4, 1, 5, 0, 6];
+// Sägezahn mit 4-Punkt-PolyBLEP (gleich wie Oszillator in Klangkern/src/dsp.hpp): Ein Sprung der Höhe h zur Zeit t_d wird
+// über vier Samples geglättet, jedes Sample n bekommt h · R(n − t_d), R = Integral der kubischen B-Spline − Stufe. Drei
+// Samples Verzögerung, weil auch die zwei Samples vor dem Sprung berichtigt werden. Gemessen im Klangkern: der stärkste
+// Spiegelton bei 1760 Hz 46 dB unter den Teiltönen (2-Punkt-PolyBLEP: 35 dB).
+const bspline = (t) => {
+  if (t <= -2) return 0;
+  if (t >= 2) return 1;
+  if (t > 0) return 1 - bspline(-t);
+  if (t < -1) { const u = t + 2; return (u * u * u * u) / 24; }
+  return 1 / 24 + (4 * t - 2 * t * t * t - 0.75 * t * t * t * t) / 6 + 2.75 / 6;
+};
+const blepRest = (t) => bspline(t) - (t >= 0 ? 1 : 0);
+class Saege4 {
+  constructor(phase) { this.phase = phase; this.b = [0, 0, 0]; this.k1 = 0; this.k2 = 0; }
+  schritt(dt) {
+    const y = 2 * this.phase - 1 + this.k1;
+    this.k1 = this.k2; this.k2 = 0;
+    const aus = this.b[0];
+    this.b[0] = this.b[1]; this.b[1] = this.b[2]; this.b[2] = y;
+    const alt = this.phase;
+    this.phase += dt;
+    if (this.phase >= 1) {
+      const d = (1 - alt) / Math.max(dt, 1e-9), h = -2;
+      this.b[1] += h * blepRest(-1 - d); this.b[2] += h * blepRest(-d); this.k1 += h * blepRest(1 - d); this.k2 += h * blepRest(2 - d);
+      this.phase -= 1;
+    }
+    return aus;
+  }
+}
+class Supersaw extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: "frequenz", defaultValue: 220, minValue: 10, maxValue: 8000 },
+      { name: "tonhoehe", defaultValue: 0 },
+      { name: "verstimmung", defaultValue: 0.4, minValue: 0, maxValue: 1 },
+      { name: "mischung", defaultValue: 0.6, minValue: 0, maxValue: 1 },
+      { name: "breite", defaultValue: 0.6, minValue: 0, maxValue: 1 },
+      { name: "stimmen", defaultValue: 7, minValue: 1, maxValue: 7, automationRate: "k-rate" },
+    ];
+  }
+  constructor() {
+    super();
+    this.o = Array.from({ length: 7 }, () => new Saege4(Math.random()));
+    this.hp = 0; // Zustand des Hochpasses (ein Pol)
+    this.hpR = 0;
+  }
+  process(_, [aus], p) {
+    const L = aus[0], R = aus[1] || aus[0], n = L.length, N = Math.round(p.stimmen[0]);
+    for (let i = 0; i < n; i++) {
+      const f = Math.min(8000, wert(p.frequenz, i) * 2 ** wert(p.tonhoehe, i));
+      const d = begrenze(wert(p.verstimmung, i), 0, 1), m = begrenze(wert(p.mischung, i), 0, 1), b = begrenze(wert(p.breite, i), 0, 1);
+      const mitte = 1 - 0.55366 * m, seite = -0.73764 * m * m + 1.2841 * m + 0.044372;
+      let l = 0, r = 0;
+      for (let k = 0; k < N; k++) {
+        const v = SUPERSAW_FOLGE[k], o = SUPERSAW_VERSATZ[v];
+        const y = this.o[v].schritt(Math.min(0.49, (f * (1 + o * d)) / sampleRate));
+        const g = v === 3 ? mitte : seite, lage = v === 3 ? 0 : (o / 0.11) * b; // −1 links … 1 rechts
+        l += y * g * (1 - lage) * 0.5; r += y * g * (1 + lage) * 0.5;
+      }
+      const norm = 1 / (mitte + seite * Math.sqrt(Math.max(0, N - 1)));
+      // Hochpass erster Ordnung auf der Grundfrequenz: y = x − Tiefpass(x)
+      const a = 1 - Math.exp((-2 * Math.PI * f) / sampleRate);
+      this.hp += (l - this.hp) * a; this.hpR += (r - this.hpR) * a;
+      L[i] = (l - this.hp) * norm; R[i] = (r - this.hpR) * norm;
+    }
+    return true;
+  }
+}
+registerProcessor("supersaw", Supersaw);
+
 // ---------- Runde 39: Glide ----------
 // Vorher war Glide ein Biquad-Tiefpass mit sehr tiefer Grenzfrequenz (3 Hz bei 0,05 s). Gemessen: Chrome rechnet den
 // Biquad so ungenau, dass er bei so tiefen Grenzen nicht mehr bei 1 landet. Ein Sprung auf 0,75 Oktaven endete bei
