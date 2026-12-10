@@ -88,7 +88,8 @@ const wavetable = {
   gruppe: "Klang",
   baue(ctx, { bild }) {
     const t = tabellen();
-    const knoten = new AudioWorkletNode(ctx, "wavetable", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { tabellen: t } });
+    // MacApps Q-3: zwei Kanäle (Breite); bei Breite 0 sind beide gleich
+    const knoten = new AudioWorkletNode(ctx, "wavetable", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { tabellen: t } });
     const p = (n) => knoten.parameters.get(n);
     const tonhoehe = verstaerker(ctx, 1), position = verstaerker(ctx, 1), aus = verstaerker(ctx, 0.5);
     tonhoehe.connect(p("tonhoehe"));
@@ -112,6 +113,7 @@ const wavetable = {
         { name: "position", text: "Position", min: 0, max: 1, wert: 0, setze: (v) => { w.position = v; p("position").setTargetAtTime(v, ctx.currentTime, 0.01); } },
         { name: "verstimmen", text: "Unisono", min: 0, max: 50, wert: 0, einheit: "Cent", setze: setze("verstimmen") },
         { name: "stimmen", text: "Stimmen", min: 1, max: 7, wert: 2, schritt: 1, setze: (v) => p("stimmen").setValueAtTime(Math.round(v), ctx.currentTime) },
+        { name: "breite", text: "Breite", min: 0, max: 1, wert: 0, setze: setze("breite") },
         { name: "pegel", text: "Pegel", min: 0, max: 1, wert: 0.5, setze: (v) => aus.gain.setTargetAtTime(v, ctx.currentTime, 0.02) },
       ],
       extra: bildchen.extra,

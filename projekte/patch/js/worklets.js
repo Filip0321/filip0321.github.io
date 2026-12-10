@@ -859,6 +859,9 @@ class Wavetable extends AudioWorkletProcessor {
       { name: "position", defaultValue: 0, minValue: 0, maxValue: 1 },
       { name: "verstimmen", defaultValue: 0, minValue: 0, maxValue: 50 },
       { name: "stimmen", defaultValue: 2, minValue: 1, maxValue: 7, automationRate: "k-rate" },
+      // MacApps Q-3: die verstimmten Stimmen im Stereobild verteilen, 0 … 1 (0: mono wie vorher). Stimme mit Lage l
+      // (−1 … 1) links mal (1 − l·b), rechts mal (1 + l·b): beide Seiten zusammen bleiben der Mono-Ton.
+      { name: "breite", defaultValue: 0, minValue: 0, maxValue: 1 },
     ];
   }
   constructor(o) {
@@ -867,7 +870,7 @@ class Wavetable extends AudioWorkletProcessor {
     this.ph = Array.from({ length: 7 }, () => Math.random()); // freie Phasen: sonst starten alle gleich und „wischen“
   }
   process(_, [aus], p) {
-    const k = aus[0], n = k.length, L = 2048, F = this.t.length;
+    const k = aus[0], kR = aus[1], n = k.length, L = 2048, F = this.t.length;
     for (let i = 0; i < n; i++) {
       const f = Math.min(8000, wert(p.frequenz, i) * 2 ** wert(p.tonhoehe, i));
       const pos = begrenze(wert(p.position, i), 0, 1) * (F - 1), a = Math.min(F - 2, Math.floor(pos)), r = pos - a;
@@ -875,19 +878,22 @@ class Wavetable extends AudioWorkletProcessor {
       const ta = this.t[a][stufe], tb = this.t[a + 1][stufe];
       // Runde 25: bis zu 7 Stimmen (Supersaw, Roland JP-8000, 1996: sieben Sägezähne, gegeneinander verstimmt).
       // Die Verstimmung verteilt sich gleichmäßig von −Unisono/2 bis +Unisono/2 Cent.
-      const cent = wert(p.verstimmen, i), N = Math.round(p.stimmen[0]);
-      let y = 0;
+      const cent = wert(p.verstimmen, i), N = Math.round(p.stimmen[0]), b = begrenze(wert(p.breite, i), 0, 1);
+      let y = 0, yR = 0;
       for (let v = 0; v < N; v++) {
         const lage = N === 1 ? 0 : (v / (N - 1)) * 2 - 1;
         const fv = f * 2 ** ((lage * cent) / 2400);
         this.ph[v] = (this.ph[v] + fv / sampleRate) % 1;
         const x = this.ph[v] * L, j = Math.floor(x), q = x - j, j2 = (j + 1) & (L - 1);
         const sa = ta[j] + (ta[j2] - ta[j]) * q, sb = tb[j] + (tb[j2] - tb[j]) * q;
-        y += sa + (sb - sa) * r;
+        const w = sa + (sb - sa) * r;
+        y += w * (1 - lage * b);
+        yR += w * (1 + lage * b);
       }
       k[i] = y / Math.sqrt(N * 2); // mehr Stimmen: lauter wie Rauschen (√N), nicht wie gleiche Töne (N)
+      if (kR) kR[i] = yR / Math.sqrt(N * 2);
     }
-    for (let c = 1; c < aus.length; c++) aus[c].set(k);
+    for (let c = 2; c < aus.length; c++) aus[c].set(k);
     return true;
   }
 }

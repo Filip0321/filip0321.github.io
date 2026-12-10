@@ -230,6 +230,7 @@ const MAX_STIMMEN = 8;
 // MacApps, Auftrag O-3 (Vorlage „Synth“), alles abschaltbar und ohne Wert wie vorher (gleich wie StimmenM im Klangkern):
 //   okt2          Oszillator 2 um ganze Oktaven versetzt
 //   unison        je Oszillator 1 … 4 Stimmen über ±Spreizung/2 Cent, Summe durch √n
+//   unisonBreite  MacApps Q-3: die Unison-Stimmen im Stereobild (0: mono, 1: die äußeren ganz außen)
 //   fa fd fs fr   eigene Filter-Hüllkurve (fa < 0: wie die Lautstärke)
 //   lfoTempo, lfoTon (Cent), lfoFilter (Oktaven)   ein Sinus-LFO auf Tonhöhe und Grenze aller Stimmen
 const MAX_UNISON = 4;
@@ -242,7 +243,7 @@ const stimmen = {
     const grenzeEin = verstaerker(ctx, 1200); // Kabel 1,0 → Grenze eine Oktave höher, an alle Filter
     const modell = konstante(ctx, 0); // die Hüllkurve der zuletzt angeschlagenen Stimme (0 … 1): Anzeige und Ausgang
     const w = { a: 0.01, d: 0.4, s: 0.6, r: 0.5, breite: 12, grenze: 1800, reso: 1, fhk: 2, anschlagFilter: 0.5, anzahl: 6, oktave: 0, glide: 0, form: "sawtooth", form2: "sawtooth", mix: 0.5,
-      okt2: 0, unison: 1, spreizung: 15, fa: -1, fd: 0.4, fs: 0.6, fr: 0.5, lfoTempo: 5, lfoTon: 0, lfoFilter: 0 };
+      okt2: 0, unison: 1, spreizung: 15, unisonBreite: 0, fa: -1, fd: 0.4, fs: 0.6, fr: 0.5, lfoTempo: 5, lfoTon: 0, lfoFilter: 0 };
     // der LFO (O-3): ein Sinus für alle Stimmen; Tiefe in Cent an die Oszillatoren, in Oktaven (· 1200) an die Filter
     const lfo = ctx.createOscillator();
     lfo.type = "sine";
@@ -255,14 +256,21 @@ const stimmen = {
 
     const liste = Array.from({ length: MAX_STIMMEN }, () => {
       // je Oszillator MAX_UNISON Oszillatoren mit eigener Lautstärke (O-3: Unison); ohne Unison klingt nur der erste
-      const gruppe = (m) => Array.from({ length: MAX_UNISON }, () => {
-        const o = ctx.createOscillator(), g = verstaerker(ctx, 0);
-        o.connect(g).connect(m);
-        tonhoeheEin.connect(o.detune);
-        lfoTon.connect(o.detune);
-        o.start();
-        return { o, g };
-      });
+      // MacApps Q-3: je Unison-Oszillator ein Pegel für links und einer für rechts, zusammengeführt zu zwei Kanälen
+      // (Unison-Breite); bei Breite 0 sind beide 1/√n, also derselbe Ton wie vorher auf beiden Seiten
+      const gruppe = (m) => {
+        const zus = ctx.createChannelMerger(2);
+        zus.connect(m);
+        return Array.from({ length: MAX_UNISON }, () => {
+          const o = ctx.createOscillator(), g = verstaerker(ctx, 0), gR = verstaerker(ctx, 0);
+          o.connect(g).connect(zus, 0, 0);
+          o.connect(gR).connect(zus, 0, 1);
+          tonhoeheEin.connect(o.detune);
+          lfoTon.connect(o.detune);
+          o.start();
+          return { o, g, gR };
+        });
+      };
       const m1 = verstaerker(ctx, 0.5), m2 = verstaerker(ctx, 0.5);
       const f = filter(ctx, "lowpass", w.grenze, w.reso);
       const vca = verstaerker(ctx, 0);
@@ -282,7 +290,9 @@ const stimmen = {
             const lage = n === 1 ? 0 : (k / (n - 1)) * 2 - 1;
             x.o.type = form;
             x.o.detune.value = versatz + (lage * w.spreizung) / 2;
-            x.g.gain.value = k < n ? 1 / Math.sqrt(n) : 0;
+            // Unison-Breite (MacApps Q-3): links mal (1 − l·b), rechts mal (1 + l·b); beide zusammen bleiben der Mono-Ton
+            x.g.gain.value = k < n ? (1 - lage * w.unisonBreite) / Math.sqrt(n) : 0;
+            x.gR.gain.value = k < n ? (1 + lage * w.unisonBreite) / Math.sqrt(n) : 0;
           });
         }
         v.m1.gain.value = 1 - w.mix;
@@ -382,6 +392,7 @@ const stimmen = {
         { name: "okt2", text: "Okt Osz 2", min: -2, max: 2, wert: 0, schritt: 1, setze: (v) => (w.okt2 = v) },
         { name: "unison", text: "Unison", min: 1, max: MAX_UNISON, wert: 1, schritt: 1, setze: (v) => { w.unison = v; setzeAlle(); } },
         { name: "spreizung", text: "Spreizung", min: 0, max: 60, wert: 15, einheit: "Cent", setze: (v) => { w.spreizung = v; setzeAlle(); } },
+        { name: "unisonBreite", text: "Unison-Breite", min: 0, max: 1, wert: 0, setze: (v) => { w.unisonBreite = v; setzeAlle(); } },
         { name: "fa", text: "F-Attack", min: -1, max: 4, wert: -1, einheit: "s", setze: (v) => (w.fa = v) },
         { name: "fd", text: "F-Decay", ...log(0.01, 6), wert: 0.4, einheit: "s", setze: (v) => (w.fd = v) },
         { name: "fs", text: "F-Sustain", min: 0, max: 1, wert: 0.6, setze: (v) => (w.fs = v) },
