@@ -142,7 +142,19 @@ const hall = {
     // Runde 28 (wie Abletons Reverb): Low Cut und High Cut nur auf dem Hall. Tiefe Frequenzen im Hall machen den
     // Bass matschig, sehr hohe klingen nach Metall; echte Räume schlucken die Höhen an den Wänden.
     const tiefCut = filter(ctx, "highpass", 120, 0.7), hochCut = filter(ctx, "lowpass", 9000, 0.7);
-    m.ein.connect(vor).connect(tiefCut).connect(hochCut).connect(faltung).connect(m.nass);
+    m.ein.connect(vor).connect(tiefCut).connect(hochCut).connect(faltung);
+    // MacApps Q-3: Breite über Mitte und Seite. links = (1+b)/2·L + (1−b)/2·R, rechts umgekehrt; das ist M + b·S und
+    // M − b·S. 0 ist mono, 1 wie vorher (Klangkern: hallBreiteRechnen in dsp.hpp)
+    const teilen = ctx.createChannelSplitter(2), zusammen = ctx.createChannelMerger(2);
+    const ll = verstaerker(ctx, 1), lr = verstaerker(ctx, 0), rl = verstaerker(ctx, 0), rr = verstaerker(ctx, 1);
+    faltung.connect(teilen);
+    teilen.connect(ll, 0); teilen.connect(lr, 0); teilen.connect(rl, 1); teilen.connect(rr, 1);
+    ll.connect(zusammen, 0, 0); rl.connect(zusammen, 0, 0); lr.connect(zusammen, 0, 1); rr.connect(zusammen, 0, 1);
+    zusammen.connect(m.nass);
+    const breite = (b) => {
+      const a = (1 + b) / 2, c = (1 - b) / 2;
+      for (const [g, v] of [[ll, a], [rr, a], [lr, c], [rl, c]]) g.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+    };
     const w = { zeit: 2.5, daempfung: 0.6 };
     let uhr = 0;
     const neu = () => {
@@ -159,6 +171,7 @@ const hall = {
         { name: "vor", text: "Vorverz.", ...log(0.001, 0.2), wert: 0.02, einheit: "s", setze: (v) => vor.delayTime.setTargetAtTime(v, ctx.currentTime, 0.02) },
         { name: "tiefcut", text: "Low Cut", ...log(20, 1000), wert: 120, einheit: "Hz", setze: (v) => tiefCut.frequency.setTargetAtTime(v, ctx.currentTime, 0.02) },
         { name: "hochcut", text: "High Cut", ...log(1000, 20000), wert: 9000, einheit: "Hz", setze: (v) => hochCut.frequency.setTargetAtTime(v, ctx.currentTime, 0.02) },
+        { name: "breite", text: "Breite", min: 0, max: 1, wert: 1, setze: breite },
         mixRegler(m, 0.35),
       ],
     };
