@@ -308,26 +308,24 @@ const panorama = {
 };
 
 // ---------- Runde 25: Limiter und EQ ----------
-// Limiter: ein Kompressor mit Verhältnis 20 : 1, ganz hartem Knick und sehr schnellem Attack. Was über die Decke will,
-// wird fast ganz zurückgedrückt. Davor „Gain“ (lauter machen), danach die Decke selbst als Ausgangspegel.
+// Limiter (MacApps Q-3): wie der Limiter in Beat und im Klangkern, mit 1,5 ms Vorausschau (worklets.js,
+// LimiterVorausschau): Die Decke hält. Vorher ein DynamicsCompressor mit Verhältnis 20, der Spitzen durchließ.
+// „Gain“ macht vorher lauter, die Decke ist der höchste Ausgangspegel, „Release“ die Rückkehrzeit.
 const limiter = {
   titel: "Limiter",
   gruppe: "Bearbeiten",
   baue(ctx) {
-    const vor = verstaerker(ctx, 1), k = ctx.createDynamicsCompressor(), nach = verstaerker(ctx, 1);
-    k.ratio.value = 20;
-    k.knee.value = 0;
-    k.attack.value = 0.001;
-    vor.connect(k).connect(nach);
-    const db = (v) => 10 ** (v / 20);
+    const k = new AudioWorkletNode(ctx, "limiter-vorausschau", { numberOfInputs: 1, numberOfOutputs: 1 });
+    const p = (n) => k.parameters.get(n);
     return {
-      ein: { ein: { art: "ton", ziel: vor } },
-      aus: { aus: { art: "ton", knoten: nach } },
+      ein: { ein: { art: "ton", ziel: k } },
+      aus: { aus: { art: "ton", knoten: k } },
       regler: [
-        { name: "gain", text: "Gain", min: 0, max: 24, wert: 0, einheit: "dB", setze: (v) => vor.gain.setTargetAtTime(db(v), ctx.currentTime, 0.02) },
-        { name: "decke", text: "Decke", min: -24, max: 0, wert: -1, einheit: "dB", setze: (v) => (k.threshold.value = v) },
-        { name: "release", text: "Release", ...log(0.01, 1), wert: 0.1, einheit: "s", setze: (v) => (k.release.value = v) },
+        { name: "gain", text: "Gain", min: 0, max: 24, wert: 0, einheit: "dB", setze: (v) => p("gain").setValueAtTime(v, ctx.currentTime) },
+        { name: "decke", text: "Decke", min: -24, max: 0, wert: -1, einheit: "dB", setze: (v) => p("decke").setValueAtTime(v, ctx.currentTime) },
+        { name: "release", text: "Release", ...log(0.01, 1), wert: 0.1, einheit: "s", setze: (v) => p("release").setValueAtTime(v, ctx.currentTime) },
       ],
+      weg: () => k.disconnect(),
     };
   },
 };

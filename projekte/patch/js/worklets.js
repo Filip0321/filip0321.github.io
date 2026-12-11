@@ -1182,3 +1182,50 @@ class PatchAufnahme extends AudioWorkletProcessor {
   }
 }
 registerProcessor("patch-aufnahme", PatchAufnahme);
+
+// ---------- Limiter mit Vorausschau (MacApps Q-3) ----------
+// Derselbe Rechenweg wie der Limiter in Beat und im Klangkern (kanal.cpp, E_LIMITER): Das Signal läuft 1,5 ms verzögert
+// hindurch. Vorher wird gemessen: Für jedes Sample die nötige Verstärkung (Decke / |x|, sonst 1), das Minimum über die
+// Vorausschau, runter sofort und zurück mit der Rückkehrzeit, dann ein gleitendes Mittel über die Vorausschau. So ist die
+// Verstärkung schon unten, wenn die Spitze ankommt, und die Decke hält (der DynamicsCompressor vorher ließ Spitzen
+// durch). Beide Seiten gemeinsam: die lautere zählt. Ein Kanal hinein, ein Kanal hinaus.
+class LimiterVorausschau extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: "gain", defaultValue: 0, minValue: 0, maxValue: 24, automationRate: "k-rate" },
+      { name: "decke", defaultValue: -1, minValue: -24, maxValue: 0, automationRate: "k-rate" },
+      { name: "release", defaultValue: 0.1, minValue: 0.01, maxValue: 1, automationRate: "k-rate" },
+    ];
+  }
+  constructor() {
+    super();
+    this.n = Math.max(1, Math.round(0.0015 * sampleRate));
+    this.L = new Float32Array(this.n); this.R = new Float32Array(this.n);
+    this.halt = new Float32Array(this.n + 1).fill(1); this.box = new Float32Array(this.n).fill(1);
+    this.summe = this.n; this.glatt = 1; this.posV = 0; this.posH = 0;
+  }
+  process([ein], [aus], p) {
+    const A = aus[0], B = aus[1], m = A.length, n = this.n;
+    const x0 = ein && ein[0], x1 = ein && ein[1];
+    const decke = 10 ** (Math.min(0, Math.max(-24, p.decke[0])) / 20), g0 = 10 ** (Math.min(24, Math.max(0, p.gain[0])) / 20);
+    const k = 1 - Math.exp(-1 / (Math.min(1, Math.max(0.01, p.release[0])) * sampleRate));
+    for (let i = 0; i < m; i++) {
+      const xl = (x0 ? x0[i] : 0) * g0, xr = (x1 ? x1[i] : x0 ? x0[i] : 0) * g0, x = Math.max(Math.abs(xl), Math.abs(xr));
+      this.halt[this.posH] = x > decke ? decke / x : 1;
+      this.posH = this.posH === n ? 0 : this.posH + 1;
+      let tief = 1;
+      for (let j = 0; j <= n; j++) tief = Math.min(tief, this.halt[j]);
+      this.glatt = tief < this.glatt ? tief : this.glatt + (tief - this.glatt) * k;
+      this.summe += this.glatt - this.box[this.posV];
+      this.box[this.posV] = this.glatt;
+      const g = this.summe / n, yl = this.L[this.posV], yr = this.R[this.posV];
+      this.L[this.posV] = xl; this.R[this.posV] = xr;
+      this.posV = this.posV + 1 === n ? 0 : this.posV + 1;
+      A[i] = Math.max(-decke, Math.min(decke, yl * g));
+      if (B) B[i] = Math.max(-decke, Math.min(decke, yr * g));
+    }
+    for (let c = 2; c < aus.length; c++) aus[c].set(A);
+    return true;
+  }
+}
+registerProcessor("limiter-vorausschau", LimiterVorausschau);
